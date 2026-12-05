@@ -34,9 +34,8 @@ page does, not the exact byte count, unless you are re-uploading an unchanged bu
    for every release. Without a bump the service worker keeps serving the old bundle to
    phones that already installed the app.
 2. Copy `pwa/*` to the repository root, commit, push to `main`.
-3. GitHub Pages rebuilds by itself (legacy build, branch `main`, path `/`, HTTPS
-   enforced). Check it finished:
-   https://api.github.com/repos/wird-sadaqa-app/wird/pages should show `"status": "built"`.
+3. GitHub Pages rebuilds by itself. Check that the build finished in the repository's
+   Pages settings or Actions tab.
 4. Check the live `https://wird-sadaqa-app.github.io/wird/app.js` is the same size as the
    local file. Uploading through the GitHub web interface has corrupted this large file
    before; pushing with git has not.
@@ -45,23 +44,11 @@ page does, not the exact byte count, unless you are re-uploading an unchanged bu
 6. The reader needs one reload after an update; an installed icon picks the new version
    up the next time it opens.
 
-## Push access
+## Publishing
 
-- Repository: `github.com/wird-sadaqa-app/wird`, branch `main`, public.
-- Push over HTTPS with a classic personal access token that has `repo` scope:
-
-      git push https://x-access-token:$TOKEN@github.com/wird-sadaqa-app/wird.git main
-
-- The token is kept in the owner's credential vault as the login item
-  "GitHub token wird-pages-push (agent, push only)" (username field `wird-sadaqa-app`,
-  password field the token). Copy it into a private file for the command, and delete
-  the file when done. Never put it in a message, a commit, or this repository.
-- The token expires on 2027-01-03. Before then, generate a new classic token with `repo`
-  scope at `github.com/settings/tokens` and update that vault item, or pushes start
-  failing.
-- The account is `wird-sadaqa-app`. Its sign-in email and password are in the vault item
-  "GitHub (agent, wird app)". Commits so far are authored
-  `wird-sadaqa-app <is66x3@mail.instinct.com>`.
+- Branch `main`, served by GitHub Pages from the repository root.
+- Push with git over HTTPS using your own credentials. Do not commit credentials,
+  tokens or personal details to this repository.
 
 ## Content notes worth keeping
 
