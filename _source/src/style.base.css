@@ -1,0 +1,17 @@
+:root{--ds-page:#fff;--ds-ink:#251f21;--ds-ink-2:#585254;--ds-hairline:#eae9ea;--file-pad-x:24px}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+.file-card{width:100%;max-width:1040px;margin:0 auto;padding:24px var(--file-pad-x) 40px;background:var(--ds-page);color:var(--ds-ink);display:flex;flex-direction:column;gap:48px;font-family:'IBM Plex Sans Arabic',system-ui,sans-serif;font-size:16px;font-weight:400;line-height:26px;overflow-wrap:break-word}
+.file-header{display:flex;flex-direction:column;gap:24px}
+.file-title{margin:0;font-weight:600;font-size:30px;line-height:1.2}
+.file-fact{margin:6px 0 0;color:var(--ds-ink-2)}
+.file-intro{margin:12px 0 0}
+.file-group{display:flex;flex-direction:column;gap:24px;margin-top:32px}
+.file-heading{display:flex;flex-direction:column}
+.file-group-label{margin:0;color:var(--ds-ink-2);font-size:14px}
+.file-h2{margin:2px 0 0;font-size:22px;font-weight:600;line-height:1.4}
+.file-caption{margin:0;color:var(--ds-ink-2);font-size:13px;line-height:20px}
+.file-closing{margin:0;color:var(--ds-ink-2)}
+.wr-app{display:flex;flex-direction:column}
+@media(min-width:768px){:root{--file-pad-x:36px}.file-card{padding-top:36px}}
+@media(max-width:420px){:root{--file-pad-x:18px}}

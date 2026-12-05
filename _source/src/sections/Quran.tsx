@@ -1,0 +1,470 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Caption, Group, useLocalState } from '@instinct/files';
+import { PAGES, SURAHS } from '../data/quran';
+import { ar, dayKey, shiftDay } from '../lib/format';
+import hero from '../photos/hero.jpg';
+import { RECITERS, ayahUrl, buildSteps, type Step } from '../lib/audio';
+
+type Pos = [number, number];
+type Marks = { red: Pos | null; yellow: Pos | null };
+const NO_MARKS: Marks = { red: null, yellow: null };
+const pageOf = (s: number, a: number): number => {
+    for (let i = 0; i < PAGES.length; i += 1) for (const y of PAGES[i]) if (y[0] === s && y[1] === a) return i + 1;
+    return 1;
+};
+
+const TOTAL_PAGES = 604;
+const AMOUNTS = [1, 2, 4, 8, 20];
+const BISMILLAH = PAGES[0][0][2];
+
+const AYAH = (() => {
+    for (const page of PAGES) {
+        for (const ayah of page) {
+            if (ayah[0] === 42 && ayah[1] === 20) return ayah[2];
+        }
+    }
+    return '';
+})();
+
+type Wird = { pos: number; amount: number; last: string | null; streak: number; khatmat: number };
+
+const INIT: Wird = { pos: 1, amount: 1, last: null, streak: 0, khatmat: 0 };
+
+function SurahHead({ s }: { s: number }) {
+    return (
+        <div className="wr-surah">
+            <span className="wr-surah-name">سورة {SURAHS[s - 1]}</span>
+            {s !== 1 && s !== 9 && <div className="wr-basmala">{BISMILLAH}</div>}
+        </div>
+    );
+}
+
+function Mushaf({
+    from,
+    to,
+    marks,
+    playing,
+    onPick,
+}: {
+    from: number;
+    to: number;
+    marks: Marks;
+    playing: Pos | null;
+    onPick: (s: number, a: number) => void;
+}) {
+    const pages = [];
+    for (let p = from; p <= to; p += 1) pages.push(p);
+    const is = (m: Pos | null, s: number, a: number) => !!m && m[0] === s && m[1] === a;
+    return (
+        <div className="wr-mushaf">
+            {pages.map((p) => (
+                <div className="wr-page" key={p}>
+                    <div className="wr-page-label">
+                        <span>صفحة {ar(p)}</span>
+                    </div>
+                    <div className="wr-mushaf-text">
+                        {PAGES[p - 1].map(([s, a, t]) => {
+                            const cls =
+                                'wr-ayah is-tap' +
+                                (is(marks.red, s, a) ? ' mk-red' : '') +
+                                (is(marks.yellow, s, a) ? ' mk-yellow' : '') +
+                                (is(playing, s, a) ? ' is-playing' : '');
+                            return (
+                                <React.Fragment key={`${s}-${a}`}>
+                                    {a === 1 && <SurahHead s={s} />}
+                                    <span
+                                        className={cls}
+                                        id={`ay-${s}-${a}`}
+                                        role="button"
+                                        tabIndex={0}
+                                        onClick={() => onPick(s, a)}
+                                        onKeyDown={(e) => {
+                                            if (e.key === 'Enter' || e.key === ' ') {
+                                                e.preventDefault();
+                                                onPick(s, a);
+                                            }
+                                        }}
+                                    >
+                                        {t}
+                                    </span>
+                                    <span className="wr-ayah-num">{ar(a)}</span>{' '}
+                                </React.Fragment>
+                            );
+                        })}
+                    </div>
+                </div>
+            ))}
+        </div>
+    );
+}
+
+export function Quran() {
+    const [wird, setWird, saved] = useLocalState('wird.v2', INIT);
+
+    const from = Math.min(Math.max(wird.pos, 1), TOTAL_PAGES);
+    const to = Math.min(from + wird.amount - 1, TOTAL_PAGES);
+    const doneToday = wird.last === dayKey();
+
+    const range = useMemo(() => {
+        const seen: number[] = [];
+        for (let p = from; p <= to; p += 1) {
+            for (const ayah of PAGES[p - 1]) {
+                if (!seen.includes(ayah[0])) seen.push(ayah[0]);
+            }
+        }
+        return seen;
+    }, [from, to]);
+
+    const [marks, setMarks] = useLocalState('marks.v1', NO_MARKS);
+    const [rec, setRec] = useLocalState('reciter.v1', { id: RECITERS[0].id });
+    const reciter = RECITERS.some((r) => r.id === rec.id) ? rec.id : RECITERS[0].id;
+    const [picked, setPicked] = useState<Pos | null>(null);
+    const [cur, setCur] = useState<Step | null>(null);
+    const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
+    const [err, setErr] = useState('');
+    const audioRef = useRef<HTMLAudioElement | null>(null);
+    const stepsRef = useRef<Step[]>([]);
+    const idxRef = useRef(0);
+    const reciterRef = useRef(reciter);
+    reciterRef.current = reciter;
+    const nextRef = useRef<() => void>(() => undefined);
+
+    const rangeAyahs = useMemo(() => {
+        const out: Pos[] = [];
+        for (let p = from; p <= to; p += 1) for (const y of PAGES[p - 1]) out.push([y[0], y[1]]);
+        return out;
+    }, [from, to]);
+
+    const offlineMsg = 'الصوت يحتاج إنترنت. القراءة والتسبيح والأذكار شغالين بدون نت.';
+
+    const getAudio = useCallback(() => {
+        if (!audioRef.current) {
+            const au = new Audio();
+            au.preload = 'auto';
+            au.onplaying = () => setStatus('playing');
+            au.onpause = () => setStatus((x) => (x === 'playing' ? 'paused' : x));
+            au.onended = () => nextRef.current();
+            au.onerror = () => {
+                setStatus('error');
+                setErr(navigator.onLine ? 'تعذّر تشغيل الصوت الآن. جرّبي قارئاً آخر أو حاولي مرة ثانية.' : offlineMsg);
+            };
+            audioRef.current = au;
+        }
+        return audioRef.current;
+    }, []);
+
+    const stop = useCallback(() => {
+        const au = audioRef.current;
+        if (au) {
+            au.pause();
+            au.removeAttribute('src');
+            au.load();
+        }
+        setCur(null);
+        setStatus('idle');
+        setErr('');
+    }, []);
+
+    const playStep = useCallback(
+        (i: number) => {
+            const st = stepsRef.current[i];
+            if (!st) {
+                stop();
+                return;
+            }
+            idxRef.current = i;
+            setCur(st);
+            setErr('');
+            if (!navigator.onLine) {
+                setStatus('error');
+                setErr(offlineMsg);
+                return;
+            }
+            setStatus('loading');
+            const au = getAudio();
+            au.src = ayahUrl(reciterRef.current, st.s, st.a);
+            au.play().catch(() => undefined);
+            const nx = stepsRef.current[i + 1];
+            if (nx) {
+                const pre = new Audio();
+                pre.preload = 'auto';
+                pre.src = ayahUrl(reciterRef.current, nx.s, nx.a);
+            }
+        },
+        [getAudio, stop],
+    );
+    nextRef.current = () => playStep(idxRef.current + 1);
+
+    useEffect(
+        () => () => {
+            const au = audioRef.current;
+            if (au) {
+                au.onended = null;
+                au.onerror = null;
+                au.pause();
+            }
+        },
+        [],
+    );
+
+    useEffect(() => {
+        if (cur && !cur.bism) {
+            const el = document.getElementById(`ay-${cur.s}-${cur.a}`);
+            if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }
+    }, [cur]);
+
+    function playFrom(pos: Pos | null) {
+        let list = rangeAyahs;
+        if (pos) {
+            const k = rangeAyahs.findIndex((x) => x[0] === pos[0] && x[1] === pos[1]);
+            list = k >= 0 ? rangeAyahs.slice(k) : [pos];
+        }
+        stepsRef.current = buildSteps(list);
+        playStep(0);
+    }
+
+    function togglePlay() {
+        const au = audioRef.current;
+        if (status === 'playing' && au) au.pause();
+        else if (status === 'paused' && au) au.play().catch(() => undefined);
+        else playFrom(picked);
+    }
+
+    function changeReciter(id: string) {
+        reciterRef.current = id;
+        setRec({ id });
+        if (cur) playStep(idxRef.current);
+    }
+
+    function setMark(color: 'red' | 'yellow') {
+        if (!picked) return;
+        setMarks({ ...marks, [color]: picked });
+    }
+    function clearMark(color: 'red' | 'yellow') {
+        setMarks({ ...marks, [color]: null });
+    }
+    function goToMark(m: Pos) {
+        if (!saved.ready) return;
+        setWird({ ...wird, pos: pageOf(m[0], m[1]) });
+        window.setTimeout(() => {
+            const el = document.getElementById(`ay-${m[0]}-${m[1]}`);
+            if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+        }, 150);
+    }
+    const markLabel = (m: Pos) => `سورة ${SURAHS[m[0] - 1]} · آية ${ar(m[1])} · صفحة ${ar(pageOf(m[0], m[1]))}`;
+    const isMarkedAt = (c: 'red' | 'yellow') => !!picked && !!marks[c] && marks[c]![0] === picked[0] && marks[c]![1] === picked[1];
+    const playing: Pos | null = cur && !cur.bism ? [cur.s, cur.a] : null;
+    const statusText =
+        status === 'error'
+            ? err
+            : cur
+              ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}`
+              : 'اضغطي على أي آية لتختاري، أو اضغطي تشغيل لسماع وردك.';
+
+    const rangeLabel =
+        range.length === 0
+            ? ''
+            : range.length === 1
+              ? `سورة ${SURAHS[range[0] - 1]}`
+              : `من سورة ${SURAHS[range[0] - 1]} إلى سورة ${SURAHS[range[range.length - 1] - 1]}`;
+
+    function setAmount(amount: number) {
+        if (!saved.ready) return;
+        setWird({ ...wird, amount });
+    }
+
+    function step(delta: number) {
+        if (!saved.ready) return;
+        let pos = from + delta;
+        if (pos < 1) pos = TOTAL_PAGES;
+        if (pos > TOTAL_PAGES) pos = 1;
+        setWird({ ...wird, pos });
+    }
+
+    function complete() {
+        if (!saved.ready) return;
+        const today = dayKey();
+        const yesterday = shiftDay(-1);
+        const next = from + wird.amount;
+        const wrapped = next > TOTAL_PAGES;
+        const pos = wrapped ? next - TOTAL_PAGES : next;
+        const streak = wird.last === today ? wird.streak : wird.last === yesterday ? wird.streak + 1 : 1;
+        setWird({ ...wird, pos, last: today, streak, khatmat: wird.khatmat + (wrapped ? 1 : 0) });
+    }
+
+    return (
+        <div className="wr-section wr-has-player">
+            <div className="wr-hero">
+                <img className="wr-hero-img" src={hero} alt="حقل قمح عند الغروب" />
+                <div className="wr-hero-scrim" aria-hidden="true" />
+                <div className="wr-hero-body">
+                    <div className="wr-hero-ref">سورة الشورى · الآية {ar(20)}</div>
+                    <p className="wr-hero-ayah">{AYAH}</p>
+                </div>
+            </div>
+            <div className="wr-hero-note">رسم توضيحي</div>
+
+            <Group label="ورد القرآن" heading="وردك من المصحف">
+                <div className={`wr-wird${doneToday ? ' is-done' : ''}`}>
+                    <div className="wr-wird-top">
+                        <div>
+                            <div className="wr-wird-kicker">{doneToday ? 'تم ورد اليوم' : 'ورد اليوم'}</div>
+                            <div className="wr-wird-title">
+                                {to === from ? `صفحة ${ar(from)}` : `الصفحات ${ar(from)} إلى ${ar(to)}`}
+                            </div>
+                            <div className="wr-wird-sub">{rangeLabel}</div>
+                        </div>
+                        {doneToday && (
+                            <div className="wr-check" aria-hidden="true">
+                                ✓
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="wr-field">
+                        <span className="wr-field-label">مقدار الورد اليومي</span>
+                        <div className="wr-seg" role="group" aria-label="مقدار الورد اليومي">
+                            {AMOUNTS.map((a) => (
+                                <button
+                                    key={a}
+                                    type="button"
+                                    className={`wr-seg-btn${wird.amount === a ? ' is-on' : ''}`}
+                                    aria-pressed={wird.amount === a}
+                                    disabled={!saved.ready}
+                                    onClick={() => setAmount(a)}
+                                >
+                                    {a === 1 ? 'صفحة' : `${ar(a)} صفحات`}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+
+                    <div className="wr-actions">
+                        <button type="button" className="wr-btn wr-btn-primary" disabled={!saved.ready} onClick={complete}>
+                            {doneToday ? 'أضف ورداً آخر' : 'أتممت ورد اليوم'}
+                        </button>
+                        <div className="wr-steps">
+                            <button type="button" className="wr-btn wr-btn-ghost" disabled={!saved.ready} onClick={() => step(-1)}>
+                                صفحة سابقة
+                            </button>
+                            <button type="button" className="wr-btn wr-btn-ghost" disabled={!saved.ready} onClick={() => step(1)}>
+                                صفحة تالية
+                            </button>
+                        </div>
+                    </div>
+
+                    <div className="wr-stats">
+                        <div>
+                            <span className="wr-stat-num">{ar(wird.streak)}</span>
+                            <span className="wr-stat-label">أيام متتابعة</span>
+                        </div>
+                        <div>
+                            <span className="wr-stat-num">{ar(wird.khatmat)}</span>
+                            <span className="wr-stat-label">ختمات</span>
+                        </div>
+                        <div>
+                            <span className="wr-stat-num wr-stat-small">
+                                {ar(from)} من {ar(TOTAL_PAGES)}
+                            </span>
+                            <span className="wr-stat-label">موضعك</span>
+                        </div>
+                    </div>
+                </div>
+            </Group>
+
+            <Group label="علاماتي" heading="أين وصلت في القراءة">
+                {!marks.red && !marks.yellow ? (
+                    <p className="wr-hint">اضغطي على أي آية في «اقرأ وردك»، ثم اختاري علامة حمراء أو صفراء عند الآية اللي وصلتي لها.</p>
+                ) : (
+                    <div className="wr-marks">
+                        {(['red', 'yellow'] as const).map((c) =>
+                            marks[c] ? (
+                                <div className="wr-mark-row" key={c}>
+                                    <span className={`wr-dot wr-dot-${c}`} aria-hidden="true" />
+                                    <span className="wr-mark-text">
+                                        {c === 'red' ? 'العلامة الحمراء' : 'العلامة الصفراء'}: {markLabel(marks[c]!)}
+                                    </span>
+                                    <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={() => goToMark(marks[c]!)}>
+                                        اذهبي إليها
+                                    </button>
+                                    <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={() => clearMark(c)}>
+                                        إزالة
+                                    </button>
+                                </div>
+                            ) : null,
+                        )}
+                    </div>
+                )}
+            </Group>
+
+            <Group label="نص الورد" heading="اقرأ وردك">
+                <Mushaf from={from} to={to} marks={marks} playing={playing} onPick={(a, b) => setPicked([a, b])} />
+                <Caption>نص المصحف بالرسم العثماني، رواية حفص عن عاصم.</Caption>
+                <Caption>الصوت من موقع everyayah.com ويحتاج إنترنت. القرّاء: العفاسي، عبد الباسط، الحصري، المنشاوي، السديس، الشاطري، الغامدي، الحذيفي.</Caption>
+            </Group>
+
+            <Caption>{saved.message}</Caption>
+
+            <div className="wr-player" role="region" aria-label="مشغّل القرآن">
+                {picked && (
+                    <div className="wr-pick">
+                        <div className="wr-pick-title">
+                            سورة {SURAHS[picked[0] - 1]} · آية {ar(picked[1])}
+                        </div>
+                        <div className="wr-pick-row">
+                            <button type="button" className="wr-pl-btn" onClick={() => playFrom(picked)}>
+                                ▶ استمعي من هنا
+                            </button>
+                            <button type="button" className={`wr-pl-btn wr-pl-red${isMarkedAt('red') ? ' is-on' : ''}`} onClick={() => setMark('red')}>
+                                <span className="wr-dot wr-dot-red" aria-hidden="true" /> علامة حمراء
+                            </button>
+                            <button type="button" className={`wr-pl-btn wr-pl-yellow${isMarkedAt('yellow') ? ' is-on' : ''}`} onClick={() => setMark('yellow')}>
+                                <span className="wr-dot wr-dot-yellow" aria-hidden="true" /> علامة صفراء
+                            </button>
+                            {(isMarkedAt('red') || isMarkedAt('yellow')) && (
+                                <button
+                                    type="button"
+                                    className="wr-pl-btn"
+                                    onClick={() => {
+                                        if (isMarkedAt('red')) clearMark('red');
+                                        if (isMarkedAt('yellow')) clearMark('yellow');
+                                    }}
+                                >
+                                    إزالة العلامة
+                                </button>
+                            )}
+                            <button type="button" className="wr-pl-btn" onClick={() => setPicked(null)}>
+                                إغلاق
+                            </button>
+                        </div>
+                    </div>
+                )}
+                <div className="wr-pl-row">
+                    <select className="wr-select" aria-label="القارئ" value={reciter} onChange={(e) => changeReciter(e.target.value)}>
+                        {RECITERS.map((r) => (
+                            <option key={r.id} value={r.id}>
+                                {r.name}
+                            </option>
+                        ))}
+                    </select>
+                    <button type="button" className="wr-pl-ic" aria-label="الآية السابقة" disabled={!cur} onClick={() => playStep(Math.max(0, idxRef.current - 1))}>
+                        ⏮
+                    </button>
+                    <button type="button" className="wr-pl-ic wr-pl-main" aria-label={status === 'playing' ? 'إيقاف مؤقت' : 'تشغيل'} onClick={togglePlay}>
+                        {status === 'playing' || status === 'loading' ? '⏸' : '▶'}
+                    </button>
+                    <button type="button" className="wr-pl-ic" aria-label="الآية التالية" disabled={!cur} onClick={() => playStep(idxRef.current + 1)}>
+                        ⏭
+                    </button>
+                    <button type="button" className="wr-pl-ic" aria-label="إيقاف" disabled={!cur} onClick={stop}>
+                        ⏹
+                    </button>
+                </div>
+                <div className={`wr-pl-status${status === 'error' ? ' is-err' : ''}`} aria-live="polite">
+                    {statusText}
+                </div>
+            </div>
+        </div>
+    );
+}
