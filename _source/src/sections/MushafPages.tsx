@@ -73,6 +73,24 @@ export function MushafPages() {
         }
     }, [page]);
 
+    // The very first page is drawn before the service worker takes control, so it would
+    // never reach the offline cache. Ask for it once more the moment the worker is in
+    // charge: that request goes through the worker and is kept.
+    const [warmed, setWarmed] = useState(false);
+    useEffect(() => {
+        if (warmed || typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return;
+        const again = () => {
+            setWarmed(true);
+            setNonce((n) => n + 1);
+        };
+        if (navigator.serviceWorker.controller) {
+            again();
+            return;
+        }
+        navigator.serviceWorker.addEventListener('controllerchange', again, { once: true });
+        return () => navigator.serviceWorker.removeEventListener('controllerchange', again);
+    }, [warmed]);
+
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
             if (e.key === 'Escape') setIndexOpen(false);
