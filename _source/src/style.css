@@ -1261,3 +1261,23 @@ body {
         font-size: 13px;
     }
 }
+
+/* ---------- reader mode: the mushaf tab hides the app header ---------- */
+
+.wr-app.is-reading .file-header,
+.wr-app.is-reading .wr-dedication,
+.wr-app.is-reading .file-closing {
+    display: none;
+}
+
+.wr-app.is-reading .wr-nav {
+    margin-bottom: 14px;
+}
+
+.wr-app.is-reading .ms-page {
+    max-height: 68vh;
+}
+
+.wr-app.is-reading .ms-view.is-zoom {
+    max-height: 68vh;
+}

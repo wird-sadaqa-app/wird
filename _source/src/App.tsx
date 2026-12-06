@@ -1,5 +1,5 @@
 import React from 'react';
-import { Closing, FileCard, Header, NavLink, Route, Routes } from '@instinct/files';
+import { Closing, FileCard, Header, NavLink, Route, Routes, useHash } from '@instinct/files';
 import { Quran } from './sections/Quran';
 import { Hadith } from './sections/Hadith';
 import { Adhkar } from './sections/Adhkar';
@@ -63,10 +63,13 @@ function IconCircle() {
 
 export function App() {
     const today = hijriToday();
+    const route = useHash();
+    // The mushaf tab reads like a book, so the app header and dedication step aside.
+    const reading = route.startsWith('/mushaf');
 
     return (
         <FileCard lang="ar" dir="rtl">
-            <div className="wr-app">
+            <div className={"wr-app" + (reading ? " is-reading" : "")}>
                 <Header
                     title="وردك اليومي"
                     fact={today}

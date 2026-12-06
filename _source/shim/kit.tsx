@@ -36,7 +36,7 @@ export function Closing({ children }: { children: React.ReactNode }) {
     return <p className="file-closing">{children}</p>;
 }
 
-function useHash(): string {
+export function useHash(): string {
     const get = () => (window.location.hash.replace(/^#/, '') || '/');
     const [h, setH] = useState(get);
     useEffect(() => {
