@@ -4,6 +4,7 @@ import { Quran } from './sections/Quran';
 import { Hadith } from './sections/Hadith';
 import { Adhkar } from './sections/Adhkar';
 import { Tasbih } from './sections/Tasbih';
+import { MushafPages } from './sections/MushafPages';
 import { hijriToday } from './lib/format';
 
 function IconBook() {
@@ -37,6 +38,15 @@ function IconBeads() {
             <circle cx="8.6" cy="9.2" r="1.2" />
             <circle cx="15.4" cy="9.2" r="1.2" />
             <circle cx="12" cy="7.5" r="1.2" />
+        </svg>
+    );
+}
+
+function IconMushaf() {
+    return (
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="4.6" y="3.2" width="14.8" height="17.6" rx="2.4" />
+            <path d="M8 7.4h8M8 10.6h8M8 13.8h8M8 17h4.8" />
         </svg>
     );
 }
@@ -77,6 +87,10 @@ export function App() {
                         <IconBook />
                         <span>القرآن</span>
                     </NavLink>
+                    <NavLink to="/mushaf">
+                        <IconMushaf />
+                        <span>المصحف</span>
+                    </NavLink>
                     <NavLink to="/hadith">
                         <IconScroll />
                         <span>الحديث</span>
@@ -93,14 +107,15 @@ export function App() {
 
                 <Routes>
                     <Route path="/" element={<Quran />} />
+                    <Route path="/mushaf" element={<MushafPages />} />
                     <Route path="/hadith" element={<Hadith />} />
                     <Route path="/adhkar" element={<Adhkar />} />
                     <Route path="/tasbih" element={<Tasbih />} />
                 </Routes>
 
                 <Closing>
-                    نص القرآن بالرسم العثماني عن رواية حفص، والأحاديث من الأربعين النووية، والأذكار من حصن المسلم. تقدّمك
-                    محفوظ على جهازك وحده.
+                    نص القرآن بالرسم العثماني عن رواية حفص، والأحاديث من الأربعين النووية، والأذكار من حصن المسلم.
+                    وصفحات المصحف من مصحف المدينة المنورة. تقدّمك محفوظ على جهازك وحده.
                 </Closing>
             </div>
         </FileCard>

@@ -14,6 +14,21 @@ GitHub Pages' Jekyll build from publishing it, so nothing in here is served on t
   `app.css`, then writes `index.html`, `manifest.webmanifest` and `sw.js` into `pwa/`.
 - `package.json` - React plus esbuild.
 
+## المصحف - the printed mushaf pages
+
+- `mushaf/001.avif` ... `mushaf/569.avif` at the repository root are the pages the
+  «المصحف» section shows. They are rendered from `Holy-Quran-Mushaf.pdf` (the Madinah
+  mushaf, 569 pages) at 150 dpi (1240x1755) as AVIF quality 60, about 74 KB a page and
+  40 MB in total. `build-pwa.mjs` does not build them; they are committed as they are.
+- `python3 build-mushaf.py --from 1 --to 569` renders any page that is missing (needs
+  PyMuPDF and Pillow built with AVIF). `python3 build-mushaf.py --toc` prints the
+  surah -> first-page table; `src/data/mushaf.ts` is written from that same table, which
+  comes from the PDF's own Arabic bookmarks.
+- The service worker keeps every page in its own cache, `wird-mushaf-pages-v1`, the
+  first time it is opened, so pages she has already read work offline. That cache is
+  deliberately left alone when the shell cache name is bumped to a new version: bumping
+  it must not throw away the pages she has downloaded.
+
 ## Build
 
     npm install
@@ -43,6 +58,8 @@ page does, not the exact byte count, unless you are re-uploading an unchanged bu
    not overflow.
 6. The reader needs one reload after an update; an installed icon picks the new version
    up the next time it opens.
+7. Open «المصحف»: a page must render, the surah index must jump, and a page opened once
+   must still open with the network off.
 
 ## Publishing
 
