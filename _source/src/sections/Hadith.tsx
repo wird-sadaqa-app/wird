@@ -90,31 +90,8 @@ export function Hadith() {
             return;
         }
         setErr('');
-        let au = audioRef.current;
-        if (!au) {
-            au = new Audio();
-            au.preload = 'auto';
-            au.onplaying = () => setSpk('playing');
-            au.onended = () => setSpk('idle');
-            au.onloadedmetadata = () => {
-                if (au && Math.abs(au.currentTime - fromRef.current) > 1) au.currentTime = fromRef.current;
-            };
-            au.ontimeupdate = () => {
-                if (au && au.currentTime >= toRef.current) {
-                    au.pause();
-                    setSpk('idle');
-                }
-            };
-            au.onerror = () => {
-                setSpk('error');
-                setErr(
-                    navigator.onLine
-                        ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.'
-                        : offlineMsg,
-                );
-            };
-            audioRef.current = au;
-        }
+        const au = audioRef.current;
+        if (!au) return;
         fromRef.current = seg[0];
         toRef.current = seg[1];
         setSpk('loading');
@@ -140,6 +117,27 @@ export function Hadith() {
 
     return (
         <div className="wr-section">
+            <audio
+                ref={audioRef}
+                preload="auto"
+                onPlaying={() => setSpk('playing')}
+                onEnded={() => setSpk('idle')}
+                onLoadedMetadata={() => {
+                    const au = audioRef.current;
+                    if (au && Math.abs(au.currentTime - fromRef.current) > 1) au.currentTime = fromRef.current;
+                }}
+                onTimeUpdate={() => {
+                    const au = audioRef.current;
+                    if (au && au.currentTime >= toRef.current) {
+                        au.pause();
+                        setSpk('idle');
+                    }
+                }}
+                onError={() => {
+                    setSpk('error');
+                    setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.' : offlineMsg);
+                }}
+            />
             <Group label="الأربعون النووية" heading="حديث تحفظه">
                 <div className="wr-progress-row">
                     <span className="wr-progress-text">
@@ -187,7 +185,11 @@ export function Hadith() {
 
                     <div className="wr-actions">
                         <button type="button" className="wr-btn wr-btn-primary" onClick={play}>
-                            {spk === 'playing' || spk === 'loading' ? '⏹ إيقاف الصوت' : '🔊 اسمعي الحديث'}
+                            {spk === 'playing'
+                                ? '⏹ إيقاف الصوت'
+                                : spk === 'loading'
+                                  ? '… جارٍ التشغيل'
+                                  : '🔊 اسمعي الحديث'}
                         </button>
                     </div>
                     {spk === 'error' && <p className="wr-hint wr-warn">{err}</p>}
