@@ -14,20 +14,24 @@ GitHub Pages' Jekyll build from publishing it, so nothing in here is served on t
   `app.css`, then writes `index.html`, `manifest.webmanifest` and `sw.js` into `pwa/`.
 - `package.json` - React plus esbuild.
 
-## المصحف - the printed mushaf pages
+## المصحف - removed from the app (December 2026)
 
-- `mushaf/001.avif` ... `mushaf/569.avif` at the repository root are the pages the
-  «المصحف» section shows. They are rendered from `Holy-Quran-Mushaf.pdf` (the Madinah
-  mushaf, 569 pages) at 150 dpi (1240x1755) as AVIF quality 60, about 74 KB a page and
-  40 MB in total. `build-pwa.mjs` does not build them; they are committed as they are.
-- `python3 build-mushaf.py --from 1 --to 569` renders any page that is missing (needs
-  PyMuPDF and Pillow built with AVIF). `python3 build-mushaf.py --toc` prints the
-  surah -> first-page table; `src/data/mushaf.ts` is written from that same table, which
-  comes from the PDF's own Arabic bookmarks.
-- The service worker keeps every page in its own cache, `wird-mushaf-pages-v1`, the
-  first time it is opened, so pages she has already read work offline. That cache is
-  deliberately left alone when the shell cache name is bumped to a new version: bumping
-  it must not throw away the pages she has downloaded.
+- The «المصحف» printed-page section was removed from the app on 8 December 2026 at the
+  owner's request («امسح قسم المصحف»). The tab, `src/sections/MushafPages.tsx`,
+  `src/data/mushaf.ts` and the page cache in `sw.js` are gone, and the 569 page images
+  that used to sit in `mushaf/` at the repository root were deleted, so the site is back
+  to the shell only.
+- `Holy-Quran-Mushaf.pdf` and `build-mushaf.py` are kept on purpose so the section can be
+  rebuilt if she ever wants it back. Neither is published.
+- `python3 build-mushaf.py --from 1 --to 569` renders any page that is missing into
+  `../mushaf/` (needs PyMuPDF and Pillow built with AVIF); `python3 build-mushaf.py --toc`
+  prints the surah -> first-page table that `src/data/mushaf.ts` was written from. Both
+  are kept in step with the PDF, so a restore means re-adding that data file, the section
+  component, the tab and route in `src/App.tsx`, the `.ms-*` styles, the page cache branch
+  in the service worker, and the images.
+- The service worker no longer keeps a separate page cache; the shell cache name is
+  bumped on every release, and the old `wird-mushaf-pages-v1` cache is deleted the first
+  time a phone activates the new worker.
 
 ## Build
 
@@ -58,8 +62,6 @@ page does, not the exact byte count, unless you are re-uploading an unchanged bu
    not overflow.
 6. The reader needs one reload after an update; an installed icon picks the new version
    up the next time it opens.
-7. Open «المصحف»: a page must render, the surah index must jump, and a page opened once
-   must still open with the network off.
 
 ## Publishing
 

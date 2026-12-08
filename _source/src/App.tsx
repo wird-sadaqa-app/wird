@@ -1,10 +1,9 @@
 import React from 'react';
-import { Closing, FileCard, Header, NavLink, Route, Routes, useHash } from '@instinct/files';
+import { Closing, FileCard, Header, NavLink, Route, Routes } from '@instinct/files';
 import { Quran } from './sections/Quran';
 import { Hadith } from './sections/Hadith';
 import { Adhkar } from './sections/Adhkar';
 import { Tasbih } from './sections/Tasbih';
-import { MushafPages } from './sections/MushafPages';
 import { hijriToday } from './lib/format';
 
 function IconBook() {
@@ -42,15 +41,6 @@ function IconBeads() {
     );
 }
 
-function IconMushaf() {
-    return (
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-            <rect x="4.6" y="3.2" width="14.8" height="17.6" rx="2.4" />
-            <path d="M8 7.4h8M8 10.6h8M8 13.8h8M8 17h4.8" />
-        </svg>
-    );
-}
-
 function IconCircle() {
     return (
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -63,13 +53,10 @@ function IconCircle() {
 
 export function App() {
     const today = hijriToday();
-    const route = useHash();
-    // The mushaf tab reads like a book, so the app header and dedication step aside.
-    const reading = route.startsWith('/mushaf');
 
     return (
         <FileCard lang="ar" dir="rtl">
-            <div className={"wr-app" + (reading ? " is-reading" : "")}>
+            <div className="wr-app">
                 <Header
                     title="وردك اليومي"
                     fact={today}
@@ -90,10 +77,6 @@ export function App() {
                         <IconBook />
                         <span>القرآن</span>
                     </NavLink>
-                    <NavLink to="/mushaf">
-                        <IconMushaf />
-                        <span>المصحف</span>
-                    </NavLink>
                     <NavLink to="/hadith">
                         <IconScroll />
                         <span>الحديث</span>
@@ -110,7 +93,6 @@ export function App() {
 
                 <Routes>
                     <Route path="/" element={<Quran />} />
-                    <Route path="/mushaf" element={<MushafPages />} />
                     <Route path="/hadith" element={<Hadith />} />
                     <Route path="/adhkar" element={<Adhkar />} />
                     <Route path="/tasbih" element={<Tasbih />} />
@@ -118,7 +100,7 @@ export function App() {
 
                 <Closing>
                     نص القرآن بالرسم العثماني عن رواية حفص، والأحاديث من الأربعين النووية، والأذكار من حصن المسلم.
-                    وصفحات المصحف من مصحف المدينة المنورة. تقدّمك محفوظ على جهازك وحده.
+                    تقدّمك محفوظ على جهازك وحده.
                 </Closing>
             </div>
         </FileCard>
