@@ -15,6 +15,8 @@ const pageOf = (s: number, a: number): number => {
 };
 
 const TOTAL_PAGES = 604;
+// إطار الصفحة: التخين هو الافتراضي. الرفيع متاح بكود فقط لو رجعت ليه، ومفيش زرار للمستخدم.
+const THIN_FRAME = false;
 const AMOUNTS = [1, 2, 4, 8, 20];
 const BISMILLAH = PAGES[0][0][2];
 
@@ -170,7 +172,7 @@ function Mushaf({
             }}
         >
             {pages.map((p) => (
-                <div className="wr-page" key={p}>
+                <div className={'wr-page' + (THIN_FRAME ? ' is-thin-frame' : '')} key={p}>
                     <div className="wr-mp-head">
                         <span className="wr-mp-juz">الجزء {JUZ_WORD[JUZ[p - 1]]}</span>
                         <span className="wr-mp-sname">{SURAHS[PAGES[p - 1][0][0] - 1]}</span>
@@ -201,7 +203,9 @@ function Mushaf({
                                     >
                                         {t}
                                     </span>
-                                    <span className="wr-ayah-num">{ar(a)}</span>{' '}
+                                    <span className={'wr-ayah-num' + (a >= 100 ? ' is-wide' : '')}>
+                                        <i>{ar(a)}</i>
+                                    </span>{' '}
                                 </React.Fragment>
                             );
                         })}
