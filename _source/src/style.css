@@ -482,6 +482,32 @@ body {
 .wr-page + .wr-page {
     margin-top: 6px;
 }
+/* صفحة المصحف تظهر كاملة على الشاشة: الارتفاع محسوب مرة واحدة، وحجم الخط يتغيّر
+   حتى تدخل الصفحة كلها بلا تمرير ولا قطع. الصفحة الكثيفة تصغر خطّها، والخفيفة تكبر. */
+.wr-page {
+    display: flex;
+    flex-direction: column;
+    height: calc(100svh - 155px);
+    min-height: 300px;
+    overflow: hidden;
+}
+.wr-page.is-tall {
+    height: auto;
+}
+.wr-page > .wr-page-label {
+    flex: none;
+    margin: 6px 0 8px;
+}
+.wr-page > .wr-mushaf-text {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow: hidden;
+    display: flex;
+    align-items: flex-start;
+}
+.wr-flow {
+    width: 100%;
+}
 
 .wr-page-label {
     display: flex;

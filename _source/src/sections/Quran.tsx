@@ -62,6 +62,57 @@ function Mushaf({
     const touch = useRef<{ x: number; y: number; t: number } | null>(null);
     const swipedAt = useRef(0);
 
+    // الصفحة تظهر كاملة زي صفحة المصحف: النص في وسط الصفحة، وحجم الخط في مدى صغير
+    // متّسق، والصفحة الخفيفة تتوزّع سطورها على ارتفاع الصفحة بدل ما تتكدّس فوق.
+    useEffect(() => {
+        const root = viewRef.current;
+        if (!root) return;
+        const fit = () => {
+            root.querySelectorAll<HTMLElement>('.wr-page').forEach((pg) => {
+                const box = pg.querySelector<HTMLElement>('.wr-mushaf-text');
+                const flow = pg.querySelector<HTMLElement>('.wr-flow');
+                if (!box || !flow) return;
+                pg.classList.remove('is-tall');
+                flow.style.lineHeight = '2.2';
+                flow.style.fontSize = '14px';
+                const avail = box.clientHeight;
+                if (!avail) return;
+                const fits = () => flow.getBoundingClientRect().height <= avail + 2;
+                let lo = 12;
+                let hi = 17;
+                let best = 12;
+                for (let i = 0; i < 10; i += 1) {
+                    const mid = (lo + hi) / 2;
+                    flow.style.fontSize = `${mid}px`;
+                    if (fits()) {
+                        best = mid;
+                        lo = mid;
+                    } else hi = mid;
+                }
+                flow.style.fontSize = `${best.toFixed(1)}px`;
+                const used = flow.getBoundingClientRect().height;
+                if (used > 0 && used < avail - 4) {
+                    const lh = Math.min(4.6, (2.2 * avail * 0.99) / used);
+                    flow.style.lineHeight = lh.toFixed(2);
+                }
+                if (flow.getBoundingClientRect().height > avail + 6) {
+                    flow.style.lineHeight = '2.2';
+                    if (flow.getBoundingClientRect().height > avail + 6) pg.classList.add('is-tall');
+                }
+            });
+        };
+        fit();
+        const raf = window.requestAnimationFrame(fit);
+        const later = window.setTimeout(fit, 250);
+        window.addEventListener('resize', fit);
+        if (document.fonts) document.fonts.ready.then(fit).catch(() => undefined);
+        return () => {
+            window.cancelAnimationFrame(raf);
+            window.clearTimeout(later);
+            window.removeEventListener('resize', fit);
+        };
+    }, [from, to, viewRef]);
+
     // A mushaf is turned from its left edge to the right, so a rightward swipe goes on to
     // the next page and a leftward one goes back. A drag that is mostly vertical is left
     // alone so the text still scrolls, and the tap that ends a swipe does not pick an ayah.
@@ -101,6 +152,7 @@ function Mushaf({
                         <span>صفحة {ar(p)}</span>
                     </div>
                     <div className="wr-mushaf-text">
+                        <div className="wr-flow">
                         {PAGES[p - 1].map(([s, a, t]) => {
                             const cls =
                                 'wr-ayah is-tap' +
@@ -129,6 +181,7 @@ function Mushaf({
                                 </React.Fragment>
                             );
                         })}
+                        </div>
                     </div>
                 </div>
             ))}
