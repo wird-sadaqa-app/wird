@@ -45,18 +45,56 @@ function Mushaf({
     marks,
     playing,
     onPick,
+    onTurn,
+    viewRef,
 }: {
     from: number;
     to: number;
     marks: Marks;
     playing: Pos | null;
     onPick: (s: number, a: number) => void;
+    onTurn: (dir: number) => void;
+    viewRef: React.MutableRefObject<HTMLDivElement | null>;
 }) {
     const pages = [];
     for (let p = from; p <= to; p += 1) pages.push(p);
     const is = (m: Pos | null, s: number, a: number) => !!m && m[0] === s && m[1] === a;
+    const touch = useRef<{ x: number; y: number; t: number } | null>(null);
+    const swipedAt = useRef(0);
+
+    // A mushaf is turned from its left edge to the right, so a rightward swipe goes on to
+    // the next page and a leftward one goes back. A drag that is mostly vertical is left
+    // alone so the text still scrolls, and the tap that ends a swipe does not pick an ayah.
+    const onTouchStart = (e: React.TouchEvent) => {
+        const t = e.touches[0];
+        touch.current = { x: t.clientX, y: t.clientY, t: Date.now() };
+    };
+    const onTouchEnd = (e: React.TouchEvent) => {
+        const start = touch.current;
+        touch.current = null;
+        if (!start) return;
+        const t = e.changedTouches[0];
+        const dx = t.clientX - start.x;
+        const dy = t.clientY - start.y;
+        if (Date.now() - start.t > 900) return;
+        if (Math.abs(dx) < 55 || Math.abs(dx) < Math.abs(dy) * 1.5) return;
+        swipedAt.current = Date.now();
+        onTurn(dx > 0 ? 1 : -1);
+    };
+
     return (
-        <div className="wr-mushaf">
+        <div
+            className="wr-mushaf"
+            ref={viewRef}
+            onTouchStart={onTouchStart}
+            onTouchEnd={onTouchEnd}
+            onClickCapture={(e) => {
+                if (Date.now() - swipedAt.current < 500) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }}
+        >
             {pages.map((p) => (
                 <div className="wr-page" key={p}>
                     <div className="wr-page-label">
@@ -123,6 +161,7 @@ export function Quran() {
     const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
     const [err, setErr] = useState('');
     const audioRef = useRef<HTMLAudioElement | null>(null);
+    const viewRef = useRef<HTMLDivElement | null>(null);
     const stepsRef = useRef<Step[]>([]);
     const idxRef = useRef(0);
     const reciterRef = useRef(reciter);
@@ -282,6 +321,19 @@ export function Quran() {
         setWird({ ...wird, pos });
     }
 
+    // A swipe turns the whole wird over, so reading carries straight on from the last
+    // page on screen into the next surah and the next juz without stopping anywhere, and
+    // it comes round to the first page after the last one.
+    function turn(dir: number) {
+        if (!saved.ready) return;
+        const size = Math.max(1, wird.amount);
+        let pos = from + dir * size;
+        while (pos > TOTAL_PAGES) pos -= TOTAL_PAGES;
+        while (pos < 1) pos += TOTAL_PAGES;
+        setWird({ ...wird, pos });
+        window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    }
+
     function complete() {
         if (!saved.ready) return;
         const today = dayKey();
@@ -399,8 +451,17 @@ export function Quran() {
             </Group>
 
             <Group label="نص الورد" heading="اقرأ وردك">
-                <Mushaf from={from} to={to} marks={marks} playing={playing} onPick={(a, b) => setPicked([a, b])} />
+                <Mushaf
+                    from={from}
+                    to={to}
+                    marks={marks}
+                    playing={playing}
+                    onPick={(a, b) => setPicked([a, b])}
+                    onTurn={turn}
+                    viewRef={viewRef}
+                />
                 <Caption>نص المصحف بالرسم العثماني، رواية حفص عن عاصم.</Caption>
+                <Caption>اسحبي النص يميناً أو يساراً لتقلبي الورد؛ تكمل القراءة من السورة التالية عند نهاية السورة.</Caption>
                 <Caption>الصوت من موقع everyayah.com ويحتاج إنترنت. القرّاء: العفاسي، عبد الباسط، الحصري، المنشاوي، السديس، الشاطري، الغامدي، الحذيفي.</Caption>
             </Group>
 

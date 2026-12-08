@@ -40,7 +40,7 @@ fs.writeFileSync('pwa/manifest.webmanifest', JSON.stringify({
   ],
 }, null, 1));
 const files = ['./','index.html','app.js','app.css','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
-fs.writeFileSync('pwa/sw.js', `const V='wird-v6';const FILES=${JSON.stringify(files)};
+fs.writeFileSync('pwa/sw.js', `const V='wird-v7';const FILES=${JSON.stringify(files)};
 self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;
