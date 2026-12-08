@@ -76,7 +76,6 @@ function Mushaf({
                 const flow = pg.querySelector<HTMLElement>('.wr-flow');
                 if (!box || !flow) return;
                 pg.classList.remove('is-tall');
-                pg.classList.remove('is-light');
                 flow.style.lineHeight = '2.05';
                 flow.style.fontSize = '13px';
                 const avail = box.clientHeight;
@@ -102,13 +101,21 @@ function Mushaf({
                     flow.style.fontSize = `${best.toFixed(1)}px`;
                     guard += 1;
                 }
-                const used = flow.getBoundingClientRect().height;
-                if (used > 0 && used < avail - 4) {
-                    const lh = Math.min(4.6, (2.05 * avail * 0.99) / used);
-                    flow.style.lineHeight = lh.toFixed(2);
+                // الصفحة الخفيفة: نوسّع تباعد السطور بالتدريج لحد ما الصفحة تتملى،
+                // لأن شريط السورة والبسملة ارتفاعهم ثابت ومش بيكبروا مع التباعد.
+                let lhNow = 2.05;
+                let up = 0;
+                while (flow.getBoundingClientRect().height < avail * 0.97 && lhNow < 6.2 && up < 40) {
+                    lhNow += 0.15;
+                    flow.style.lineHeight = lhNow.toFixed(2);
+                    up += 1;
                 }
-                // صفحة خفيفة زي الفاتحة: النص يتوسّط رأسيًا بدل ما يتكدّس فوق ويسيب فراغ تحته.
-                if (used > 0 && used < avail * 0.86) pg.classList.add('is-light');
+                let down = 0;
+                while (flow.getBoundingClientRect().height > avail && lhNow > 2.05 && down < 40) {
+                    lhNow -= 0.1;
+                    flow.style.lineHeight = lhNow.toFixed(2);
+                    down += 1;
+                }
                 if (flow.getBoundingClientRect().height > avail + 6) {
                     flow.style.lineHeight = '2.05';
                     if (flow.getBoundingClientRect().height > avail + 6) pg.classList.add('is-tall');

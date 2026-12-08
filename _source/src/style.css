@@ -510,9 +510,7 @@ body {
     height: auto;
 }
 
-.wr-page.is-light > .wr-mushaf-text {
-    align-items: center;
-}
+
 
 /* زخرفة الأركان الأربعة */
 .wr-page::after {
@@ -612,8 +610,8 @@ body {
     display: flex;
     align-items: center;
     gap: 7px;
-    margin: 3px 0 2px;
-    padding: 1px 0;
+    margin: 4px 0 3px;
+    padding: 3px 0;
     line-height: 1.6;
     border-top: 1px solid #d3bb8a;
     border-bottom: 1px solid #d3bb8a;
@@ -631,9 +629,10 @@ body {
 }
 
 .wr-surah-name {
+    position: relative;
     flex: 0 0 auto;
-    padding: 0 10px;
-    line-height: 1.7;
+    padding: 0 12px;
+    line-height: 2.2;
     font-family: 'Amiri Quran', serif;
     font-size: 13.5px;
     color: #2f5d4f;
