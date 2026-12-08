@@ -244,7 +244,7 @@ export function Quran() {
             au.onended = () => nextRef.current();
             au.onerror = () => {
                 setStatus('error');
-                setErr(navigator.onLine ? 'تعذّر تشغيل الصوت الآن. جرّبي قارئاً آخر أو حاولي مرة ثانية.' : offlineMsg);
+                setErr(navigator.onLine ? 'تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.' : offlineMsg);
             };
             audioRef.current = au;
         }
@@ -359,7 +359,7 @@ export function Quran() {
             ? err
             : cur
               ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}`
-              : 'اضغطي على أي آية لتختاري، أو اضغطي تشغيل لسماع وردك.';
+              : 'الضغط على أي آية يحدّدها، وزر التشغيل يبدأ سماع الورد.';
 
     const rangeLabel =
         range.length === 0
@@ -471,7 +471,7 @@ export function Quran() {
                             disabled={!saved.ready || browse !== null}
                             onClick={complete}
                         >
-                            {doneToday ? 'أضف ورداً آخر' : 'أتممت ورد اليوم'}
+                            {doneToday ? 'إضافة ورد آخر' : 'إنهاء ورد اليوم'}
                         </button>
                         <div className="wr-steps">
                             <button type="button" className="wr-btn wr-btn-ghost" disabled={!saved.ready} onClick={() => step(-1)}>
@@ -510,10 +510,10 @@ export function Quran() {
                         aria-expanded={indexOpen}
                         onClick={() => setIndexOpen((v) => !v)}
                     >
-                        {indexOpen ? 'إغلاق الفهرس' : '📖 افتحي فهرس السور'}
+                        {indexOpen ? 'إغلاق الفهرس' : '📖 فهرس السور'}
                     </button>
                 </div>
-                <p className="wr-hint">اختاري أي سورة تقراها من غير ما موضع وردك اليومي يتغيّر.</p>
+                <p className="wr-hint">أي سورة تُفتح من الفهرس من غير ما يتغيّر موضع الورد اليومي.</p>
                 {indexOpen && (
                     <ul className="wr-surah-index" role="list">
                         {SURAHS.map((name, i) => {
@@ -537,9 +537,9 @@ export function Quran() {
                 )}
             </Group>
 
-            <Group label="علاماتي" heading="أين وصلت في القراءة">
+            <Group label="علاماتي" heading="موضع القراءة">
                 {!marks.red && !marks.yellow ? (
-                    <p className="wr-hint">اضغطي على أي آية في «اقرأ وردك»، ثم اختاري علامة حمراء أو صفراء عند الآية اللي وصلتي لها.</p>
+                    <p className="wr-hint">الضغط على أي آية في «صفحات وردك» يفتح اختيار علامة حمراء أو صفراء عند الآية.</p>
                 ) : (
                     <div className="wr-marks">
                         {(['red', 'yellow'] as const).map((c) =>
@@ -550,7 +550,7 @@ export function Quran() {
                                         {c === 'red' ? 'العلامة الحمراء' : 'العلامة الصفراء'}: {markLabel(marks[c]!)}
                                     </span>
                                     <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={() => goToMark(marks[c]!)}>
-                                        اذهبي إليها
+                                        الانتقال إليها
                                     </button>
                                     <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={() => clearMark(c)}>
                                         إزالة
@@ -562,11 +562,11 @@ export function Quran() {
                 )}
             </Group>
 
-            <Group label="نص الورد" heading="اقرأ وردك">
+            <Group label="نص الورد" heading="صفحات وردك">
                 {browse !== null && (
                     <div className="wr-browse-bar" role="status">
                         <span className="wr-browse-text">
-                            بتقراي من الفهرس: {rangeLabel}. وردك اليومي وموضعك زي ما هما.
+                            تصفّح من الفهرس: {rangeLabel}. الورد اليومي والموضع زي ما هما.
                         </span>
                         <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={backToWird}>
                             رجوع لوردي
@@ -583,7 +583,7 @@ export function Quran() {
                     viewRef={viewRef}
                 />
                 <Caption>نص المصحف بالرسم العثماني، رواية حفص عن عاصم.</Caption>
-                <Caption>اسحبي النص يميناً أو يساراً لتقلبي الورد؛ تكمل القراءة من السورة التالية عند نهاية السورة.</Caption>
+                <Caption>السحب يميناً أو يساراً يقلّب الورد، والقراءة تكمل من السورة التالية عند نهاية السورة.</Caption>
                 <Caption>الصوت من موقع everyayah.com ويحتاج إنترنت. القرّاء: العفاسي، عبد الباسط، الحصري، المنشاوي، السديس، الشاطري، الغامدي، الحذيفي.</Caption>
             </Group>
 
@@ -597,7 +597,7 @@ export function Quran() {
                         </div>
                         <div className="wr-pick-row">
                             <button type="button" className="wr-pl-btn" onClick={() => playFrom(picked)}>
-                                ▶ استمعي من هنا
+                                ▶ استماع من هنا
                             </button>
                             <button type="button" className={`wr-pl-btn wr-pl-red${isMarkedAt('red') ? ' is-on' : ''}`} onClick={() => setMark('red')}>
                                 <span className="wr-dot wr-dot-red" aria-hidden="true" /> علامة حمراء

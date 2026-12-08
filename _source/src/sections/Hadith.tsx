@@ -59,7 +59,7 @@ export function Hadith() {
     const fromRef = React.useRef(0);
     const toRef = React.useRef(0);
 
-    const offlineMsg = 'الصوت محتاج إنترنت. الحديث مكتوب تحت وتقدري تقرأيه عادي بدون نت.';
+    const offlineMsg = 'الصوت محتاج إنترنت. الحديث مكتوب تحت والقراءة شغالة بدون نت.';
 
     const stopAudio = React.useCallback(() => {
         const au = audioRef.current;
@@ -98,7 +98,7 @@ export function Hadith() {
         au.src = `${HADITH_AUDIO_SRC}#t=${seg[0]},${seg[1]}`;
         au.play().catch(() => {
             setSpk('error');
-            setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.' : offlineMsg);
+            setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. محاولة تانية بعد شوية.' : offlineMsg);
         });
     }
 
@@ -135,13 +135,13 @@ export function Hadith() {
                 }}
                 onError={() => {
                     setSpk('error');
-                    setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.' : offlineMsg);
+                    setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. محاولة تانية بعد شوية.' : offlineMsg);
                 }}
             />
             <Group label="الأربعون النووية" heading="حديث تحفظه">
                 <div className="wr-progress-row">
                     <span className="wr-progress-text">
-                        حفظت {ar(knownCount)} من {ar(HADITHS.length)}
+                        المحفوظ {ar(knownCount)} من {ar(HADITHS.length)}
                     </span>
                     <span className="wr-progress-bar">
                         <span style={{ width: `${(knownCount / HADITHS.length) * 100}%` }} />
@@ -177,7 +177,7 @@ export function Hadith() {
                             disabled={!saved.ready}
                             onClick={toggleKnown}
                         >
-                            {known ? '✓ محفوظ' : 'أضف إلى المحفوظ'}
+                            {known ? '✓ محفوظ' : 'إضافة إلى المحفوظ'}
                         </button>
                     </header>
 
@@ -189,7 +189,7 @@ export function Hadith() {
                                 ? '⏹ إيقاف الصوت'
                                 : spk === 'loading'
                                   ? '… جارٍ التشغيل'
-                                  : '🔊 اسمعي الحديث'}
+                                  : '🔊 سماع الحديث'}
                         </button>
                     </div>
                     {spk === 'error' && <p className="wr-hint wr-warn">{err}</p>}
@@ -216,8 +216,8 @@ export function Hadith() {
                     </div>
                     <p className="wr-hint">
                         {level === 0
-                            ? 'اختر نسبة إخفاء لتبدأ اختبار الحفظ، ثم اكشف الكلمات واحدة واحدة.'
-                            : 'اضغط على أي كلمة مخفية لتكشفها.'}
+                            ? 'نسبة الإخفاء تبدّل اختبار الحفظ، وبعدها تُكشف الكلمات واحدة واحدة.'
+                            : 'الضغط على أي كلمة مخفية يكشفها.'}
                     </p>
 
 
@@ -234,7 +234,7 @@ export function Hadith() {
                     <section className="wr-note" aria-label="شرح الحديث">
                         <h3 className="wr-note-h">شرح مبسّط</h3>
                         <p className="wr-note-p">{EXPL[n - 1]}</p>
-                        <p className="wr-note-src">تلخيص مبسّط مبني على «الوافي في شرح الأربعين النووية» (د. مصطفى البغا ومحيي الدين مستو). للتوسع ارجعي إلى الكتاب نفسه.</p>
+                        <p className="wr-note-src">تلخيص مبسّط مبني على «الوافي في شرح الأربعين النووية» (د. مصطفى البغا ومحيي الدين مستو). وللتوسع يُرجع إلى الكتاب نفسه.</p>
                     </section>
 
                     <div className="wr-actions">

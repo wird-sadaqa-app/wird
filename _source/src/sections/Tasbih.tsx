@@ -69,7 +69,7 @@ export function Tasbih() {
                         type="button"
                         className={`wr-tasbih-btn${finished ? ' is-done' : ''}`}
                         style={{ ['--wr-p' as string]: `${pct}%` }}
-                        aria-label={`عدّ التسبيح، ${state.n}${target > 0 ? ` من ${target}` : ''}`}
+                        aria-label={`العدّ، ${state.n}${target > 0 ? ` من ${target}` : ''}`}
                         onClick={bump}
                     >
                         <span className="wr-tasbih-inner">
@@ -81,7 +81,7 @@ export function Tasbih() {
                     </button>
 
                     <p className="wr-hint wr-hint-center">
-                        {finished ? 'أتممت العدد، تقبّل الله.' : 'اضغط على الدائرة لكل تسبيحة.'}
+                        {finished ? 'تم العدد، تقبّل الله.' : 'الضغط على الدائرة لكل تسبيحة.'}
                     </p>
 
                     <div className="wr-field">

@@ -58,7 +58,7 @@ export function Adhkar() {
 
                 <div className="wr-progress-row">
                     <span className="wr-progress-text">
-                        أتممت {ar(done)} من {ar(ch.items.length)}
+                        تم {ar(done)} من {ar(ch.items.length)}
                     </span>
                     <span className="wr-progress-bar">
                         <span style={{ width: `${(done / ch.items.length) * 100}%` }} />
@@ -80,7 +80,7 @@ export function Adhkar() {
                                         className="wr-ring"
                                         style={{ ['--wr-p' as string]: `${pct}%` }}
                                         disabled={!saved.ready}
-                                        aria-label={finished ? 'تم' : `عدّ، ${current} من ${it.c}`}
+                                        aria-label={finished ? 'تم' : `العدّ، ${current} من ${it.c}`}
                                         onClick={() => tap(it.id, it.c)}
                                     >
                                         <span className="wr-ring-inner">{finished ? '✓' : ar(current)}</span>
