@@ -598,7 +598,7 @@ body {
     line-height: 2.05;
     text-align: justify;
     text-align-last: right;
-    color: #14203A;
+    color: #000000;
     margin: 0;
     word-spacing: 0.04em;
 }
@@ -628,7 +628,7 @@ body {
     font-size: 0.78em;
     font-weight: 600;
     line-height: 1;
-    color: #14203A;
+    color: #000000;
     padding-bottom: 0.04em;
 }
 
