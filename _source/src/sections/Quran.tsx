@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Caption, Group, useLocalState } from '@instinct/files';
 import { PAGES, SURAHS } from '../data/quran';
+import { HIZB, JUZ, JUZ_WORD, RUB } from '../data/pageMeta';
 import { ar, dayKey, shiftDay } from '../lib/format';
 import hero from '../photos/hero.jpg';
 import { RECITERS, ayahUrl, buildSteps, type Step } from '../lib/audio';
@@ -32,10 +33,12 @@ const INIT: Wird = { pos: 1, amount: 1, last: null, streak: 0, khatmat: 0 };
 
 function SurahHead({ s }: { s: number }) {
     return (
-        <div className="wr-surah">
-            <span className="wr-surah-name">سورة {SURAHS[s - 1]}</span>
+        <>
+            <div className="wr-surah">
+                <span className="wr-surah-name">سورة {SURAHS[s - 1]}</span>
+            </div>
             {s !== 1 && s !== 9 && <div className="wr-basmala">{BISMILLAH}</div>}
-        </div>
+        </>
     );
 }
 
@@ -73,14 +76,15 @@ function Mushaf({
                 const flow = pg.querySelector<HTMLElement>('.wr-flow');
                 if (!box || !flow) return;
                 pg.classList.remove('is-tall');
-                flow.style.lineHeight = '2.2';
-                flow.style.fontSize = '14px';
+                pg.classList.remove('is-light');
+                flow.style.lineHeight = '2.05';
+                flow.style.fontSize = '13px';
                 const avail = box.clientHeight;
                 if (!avail) return;
-                const fits = () => flow.getBoundingClientRect().height <= avail + 2;
-                let lo = 12;
-                let hi = 17;
-                let best = 12;
+                const fits = () => flow.getBoundingClientRect().height <= avail;
+                let lo = 10.6;
+                let hi = 19.5;
+                let best = 10.6;
                 for (let i = 0; i < 10; i += 1) {
                     const mid = (lo + hi) / 2;
                     flow.style.fontSize = `${mid}px`;
@@ -90,13 +94,23 @@ function Mushaf({
                     } else hi = mid;
                 }
                 flow.style.fontSize = `${best.toFixed(1)}px`;
+                // ضبط أخير: لو مقاسات الخط اتغيّرت بعد التحميل، نصغّر بالتدريج
+                // بدل ما السطر الأخير يتقطع أو الصفحة تحتاج تمرير.
+                let guard = 0;
+                while (flow.getBoundingClientRect().height > avail && guard < 10) {
+                    best -= 0.2;
+                    flow.style.fontSize = `${best.toFixed(1)}px`;
+                    guard += 1;
+                }
                 const used = flow.getBoundingClientRect().height;
                 if (used > 0 && used < avail - 4) {
-                    const lh = Math.min(4.6, (2.2 * avail * 0.99) / used);
+                    const lh = Math.min(4.6, (2.05 * avail * 0.99) / used);
                     flow.style.lineHeight = lh.toFixed(2);
                 }
+                // صفحة خفيفة زي الفاتحة: النص يتوسّط رأسيًا بدل ما يتكدّس فوق ويسيب فراغ تحته.
+                if (used > 0 && used < avail * 0.86) pg.classList.add('is-light');
                 if (flow.getBoundingClientRect().height > avail + 6) {
-                    flow.style.lineHeight = '2.2';
+                    flow.style.lineHeight = '2.05';
                     if (flow.getBoundingClientRect().height > avail + 6) pg.classList.add('is-tall');
                 }
             });
@@ -104,11 +118,13 @@ function Mushaf({
         fit();
         const raf = window.requestAnimationFrame(fit);
         const later = window.setTimeout(fit, 250);
+        const later2 = window.setTimeout(fit, 900);
         window.addEventListener('resize', fit);
         if (document.fonts) document.fonts.ready.then(fit).catch(() => undefined);
         return () => {
             window.cancelAnimationFrame(raf);
             window.clearTimeout(later);
+            window.clearTimeout(later2);
             window.removeEventListener('resize', fit);
         };
     }, [from, to, viewRef]);
@@ -148,8 +164,9 @@ function Mushaf({
         >
             {pages.map((p) => (
                 <div className="wr-page" key={p}>
-                    <div className="wr-page-label">
-                        <span>صفحة {ar(p)}</span>
+                    <div className="wr-mp-head">
+                        <span className="wr-mp-juz">الجزء {JUZ_WORD[JUZ[p - 1]]}</span>
+                        <span className="wr-mp-sname">{SURAHS[PAGES[p - 1][0][0] - 1]}</span>
                     </div>
                     <div className="wr-mushaf-text">
                         <div className="wr-flow">
@@ -182,6 +199,10 @@ function Mushaf({
                             );
                         })}
                         </div>
+                    </div>
+                    <div className="wr-mp-foot">
+                        <span className="wr-mp-plq">الحزب {ar(HIZB[p - 1])} · {ar(RUB[p - 1])}/٤</span>
+                        <span className="wr-mp-plq wr-mp-pno">{ar(p)}</span>
                     </div>
                 </div>
             ))}
