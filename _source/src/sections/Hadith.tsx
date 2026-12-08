@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Caption, Group, useLocalState } from '@instinct/files';
 import { HADITHS } from '../data/hadiths';
 import { ar, hash, ordinal } from '../lib/format';
-import { hadithSpeechText } from '../lib/audio';
+import { HADITH_AUDIO, HADITH_AUDIO_READER, HADITH_AUDIO_SRC, HADITH_AUDIO_SOURCE } from '../data/hadithAudio';
 import { EXPL, NARRATORS, NARR_OF } from '../data/extras';
 
 type HadithState = { n: number; known: number[] };
@@ -53,51 +53,76 @@ export function Hadith() {
     const hadith = HADITHS[n - 1];
     const known = state.known.includes(n);
 
-    const [spk, setSpk] = useState<'idle' | 'speaking' | 'novoice' | 'unsupported'>('idle');
-    const timer = React.useRef<number | undefined>(undefined);
-    const stopSpeak = React.useCallback(() => {
-        window.clearTimeout(timer.current);
-        try {
-            window.speechSynthesis?.cancel();
-        } catch {
-            /* ignore */
+    const [spk, setSpk] = useState<'idle' | 'loading' | 'playing' | 'error'>('idle');
+    const [err, setErr] = useState('');
+    const audioRef = React.useRef<HTMLAudioElement | null>(null);
+    const fromRef = React.useRef(0);
+    const toRef = React.useRef(0);
+
+    const offlineMsg = 'الصوت محتاج إنترنت. الحديث مكتوب تحت وتقدري تقرأيه عادي بدون نت.';
+
+    const stopAudio = React.useCallback(() => {
+        const au = audioRef.current;
+        if (au) {
+            au.pause();
+            au.removeAttribute('src');
+            au.load();
         }
         setSpk('idle');
+        setErr('');
     }, []);
-    useEffect(() => stopSpeak, [n, stopSpeak]);
+    useEffect(() => stopAudio, [n, stopAudio]);
 
-    function speak() {
-        if (spk === 'speaking') {
-            stopSpeak();
+    function play() {
+        if (spk === 'playing' || spk === 'loading') {
+            stopAudio();
             return;
         }
-        const synth = typeof window !== 'undefined' ? window.speechSynthesis : undefined;
-        if (!synth || typeof SpeechSynthesisUtterance === 'undefined') {
-            setSpk('unsupported');
+        const seg = HADITH_AUDIO[n - 1];
+        if (!seg) {
+            setSpk('error');
+            setErr('مفيش تسجيل للحديث ده.');
             return;
         }
-        synth.cancel();
-        const u = new SpeechSynthesisUtterance(hadithSpeechText(hadith[1]));
-        u.lang = 'ar-SA';
-        u.rate = 0.85;
-        const v = synth.getVoices().find((x) => x.lang.toLowerCase().startsWith('ar'));
-        if (v) u.voice = v;
-        u.onstart = () => {
-            window.clearTimeout(timer.current);
-            setSpk('speaking');
-        };
-        u.onend = () => setSpk('idle');
-        u.onerror = () => {
-            window.clearTimeout(timer.current);
-            setSpk('novoice');
-        };
-        window.clearTimeout(timer.current);
-        timer.current = window.setTimeout(() => {
-            synth.cancel();
-            setSpk('novoice');
-        }, 4000);
-        setSpk('speaking');
-        synth.speak(u);
+        if (!navigator.onLine) {
+            setSpk('error');
+            setErr(offlineMsg);
+            return;
+        }
+        setErr('');
+        let au = audioRef.current;
+        if (!au) {
+            au = new Audio();
+            au.preload = 'auto';
+            au.onplaying = () => setSpk('playing');
+            au.onended = () => setSpk('idle');
+            au.onloadedmetadata = () => {
+                if (au && Math.abs(au.currentTime - fromRef.current) > 1) au.currentTime = fromRef.current;
+            };
+            au.ontimeupdate = () => {
+                if (au && au.currentTime >= toRef.current) {
+                    au.pause();
+                    setSpk('idle');
+                }
+            };
+            au.onerror = () => {
+                setSpk('error');
+                setErr(
+                    navigator.onLine
+                        ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.'
+                        : offlineMsg,
+                );
+            };
+            audioRef.current = au;
+        }
+        fromRef.current = seg[0];
+        toRef.current = seg[1];
+        setSpk('loading');
+        au.src = `${HADITH_AUDIO_SRC}#t=${seg[0]},${seg[1]}`;
+        au.play().catch(() => {
+            setSpk('error');
+            setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. جرّبي تاني بعد شوية.' : offlineMsg);
+        });
     }
 
     const knownCount = useMemo(() => state.known.length, [state.known]);
@@ -161,17 +186,15 @@ export function Hadith() {
                     <HadithText text={hadith[1]} level={level} seed={n} />
 
                     <div className="wr-actions">
-                        <button type="button" className="wr-btn wr-btn-primary" onClick={speak}>
-                            {spk === 'speaking' ? '⏹ إيقاف القراءة' : '🔊 اسمعي الحديث'}
+                        <button type="button" className="wr-btn wr-btn-primary" onClick={play}>
+                            {spk === 'playing' || spk === 'loading' ? '⏹ إيقاف الصوت' : '🔊 اسمعي الحديث'}
                         </button>
                     </div>
-                    {spk === 'novoice' && (
-                        <p className="wr-hint wr-warn">
-                            ما قدرناش نشغّل صوت عربي على جهازك. من إعدادات الموبايل (تحويل النص إلى كلام) نزّلي صوتاً عربياً، وبعدين جرّبي تاني.
-                        </p>
-                    )}
-                    {spk === 'unsupported' && <p className="wr-hint wr-warn">المتصفح ده مش بيدعم قراءة النص بصوت عالٍ.</p>}
-                    <p className="wr-hint">القراءة بصوت الجهاز نفسه (مش تسجيل لشيخ)، وقد تختلف جودتها من جهاز لآخر.</p>
+                    {spk === 'error' && <p className="wr-hint wr-warn">{err}</p>}
+                    <p className="wr-hint">
+                        الصوت: تلاوة الشيخ {HADITH_AUDIO_READER}، من {HADITH_AUDIO_SOURCE}، مسموع من
+                        مصدره الأصلي بدون أي تغيير في نص الحديث.
+                    </p>
 
                     <div className="wr-field">
                         <span className="wr-field-label">اختبار الحفظ: إخفاء الكلمات</span>
