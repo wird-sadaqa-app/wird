@@ -970,3 +970,86 @@ body {
 .wr-note-p { margin: 0 0 8px; font-size: 15px; line-height: 1.9; }
 .wr-note-src { margin: 4px 0 0; font-size: 12px; color: var(--wr-ink-2); line-height: 1.7; }
 .wr-warn { color: #b3261e; }
+
+
+/* فهرس السور */
+.wr-surah-index {
+    list-style: none;
+    margin: 10px 0 0;
+    padding: 0;
+    max-height: 60vh;
+    overflow-y: auto;
+    border: 1px solid #e6e2d8;
+    border-radius: 14px;
+    background: #fffdf8;
+}
+
+.wr-surah-index li + li {
+    border-top: 1px solid #efece3;
+}
+
+.wr-surah-item {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: 100%;
+    padding: 11px 12px;
+    border: 0;
+    background: transparent;
+    font: inherit;
+    text-align: right;
+    color: #1f2a27;
+    cursor: pointer;
+}
+
+.wr-surah-item:hover,
+.wr-surah-item:focus-visible {
+    background: #f4f1e8;
+}
+
+.wr-surah-item.is-on {
+    background: #e8f0ec;
+}
+
+.wr-surah-idx {
+    flex: 0 0 30px;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 8px;
+    background: #eef2ef;
+    color: #1f4d43;
+    font-size: 13px;
+    font-variant-numeric: tabular-nums;
+}
+
+.wr-surah-title {
+    flex: 1 1 auto;
+    font-weight: 600;
+}
+
+.wr-surah-page {
+    flex: 0 0 auto;
+    font-size: 12px;
+    color: #7c8177;
+}
+
+/* شريط التصفّح من الفهرس */
+.wr-browse-bar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+    margin: 0 0 10px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: #eef4f0;
+    border: 1px solid #d8e4dc;
+}
+
+.wr-browse-text {
+    flex: 1 1 60%;
+    font-size: 13px;
+    color: #26443a;
+}

@@ -139,8 +139,14 @@ function Mushaf({
 export function Quran() {
     const [wird, setWird, saved] = useLocalState('wird.v2', INIT);
 
-    const from = Math.min(Math.max(wird.pos, 1), TOTAL_PAGES);
-    const to = Math.min(from + wird.amount - 1, TOTAL_PAGES);
+    const wirdFrom = Math.min(Math.max(wird.pos, 1), TOTAL_PAGES);
+    const pageSize = Math.max(1, wird.amount);
+    const wirdTo = Math.min(wirdFrom + pageSize - 1, TOTAL_PAGES);
+    // التصفّح من الفهرس مايلمسش موضع الورد: browse حالة منفصلة، وwird.pos يفضل زي ما هو.
+    const [browse, setBrowse] = useState<number | null>(null);
+    const [indexOpen, setIndexOpen] = useState(false);
+    const from = browse === null ? wirdFrom : Math.min(Math.max(browse, 1), TOTAL_PAGES);
+    const to = Math.min(from + pageSize - 1, TOTAL_PAGES);
     const doneToday = wird.last === dayKey();
 
     const range = useMemo(() => {
@@ -285,6 +291,7 @@ export function Quran() {
     }
     function goToMark(m: Pos) {
         if (!saved.ready) return;
+        setBrowse(null);
         setWird({ ...wird, pos: pageOf(m[0], m[1]) });
         window.setTimeout(() => {
             const el = document.getElementById(`ay-${m[0]}-${m[1]}`);
@@ -318,7 +325,8 @@ export function Quran() {
         let pos = from + delta;
         if (pos < 1) pos = TOTAL_PAGES;
         if (pos > TOTAL_PAGES) pos = 1;
-        setWird({ ...wird, pos });
+        if (browse !== null) setBrowse(pos);
+        else setWird({ ...wird, pos });
     }
 
     // A swipe turns the whole wird over, so reading carries straight on from the last
@@ -326,19 +334,30 @@ export function Quran() {
     // it comes round to the first page after the last one.
     function turn(dir: number) {
         if (!saved.ready) return;
-        const size = Math.max(1, wird.amount);
-        let pos = from + dir * size;
+        let pos = from + dir * pageSize;
         while (pos > TOTAL_PAGES) pos -= TOTAL_PAGES;
         while (pos < 1) pos += TOTAL_PAGES;
-        setWird({ ...wird, pos });
+        if (browse !== null) setBrowse(pos);
+        else setWird({ ...wird, pos });
         window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
+    }
+
+    function openSurah(surah: number) {
+        setBrowse(pageOf(surah, 1));
+        setIndexOpen(false);
+        window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    }
+
+    function backToWird() {
+        setBrowse(null);
+        window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     }
 
     function complete() {
         if (!saved.ready) return;
         const today = dayKey();
         const yesterday = shiftDay(-1);
-        const next = from + wird.amount;
+        const next = wirdFrom + wird.amount;
         const wrapped = next > TOTAL_PAGES;
         const pos = wrapped ? next - TOTAL_PAGES : next;
         const streak = wird.last === today ? wird.streak : wird.last === yesterday ? wird.streak + 1 : 1;
@@ -363,7 +382,7 @@ export function Quran() {
                         <div>
                             <div className="wr-wird-kicker">{doneToday ? 'تم ورد اليوم' : 'ورد اليوم'}</div>
                             <div className="wr-wird-title">
-                                {to === from ? `صفحة ${ar(from)}` : `الصفحات ${ar(from)} إلى ${ar(to)}`}
+                                {wirdTo === wirdFrom ? `صفحة ${ar(wirdFrom)}` : `الصفحات ${ar(wirdFrom)} إلى ${ar(wirdTo)}`}
                             </div>
                             <div className="wr-wird-sub">{rangeLabel}</div>
                         </div>
@@ -393,7 +412,12 @@ export function Quran() {
                     </div>
 
                     <div className="wr-actions">
-                        <button type="button" className="wr-btn wr-btn-primary" disabled={!saved.ready} onClick={complete}>
+                        <button
+                            type="button"
+                            className="wr-btn wr-btn-primary"
+                            disabled={!saved.ready || browse !== null}
+                            onClick={complete}
+                        >
                             {doneToday ? 'أضف ورداً آخر' : 'أتممت ورد اليوم'}
                         </button>
                         <div className="wr-steps">
@@ -417,12 +441,47 @@ export function Quran() {
                         </div>
                         <div>
                             <span className="wr-stat-num wr-stat-small">
-                                {ar(from)} من {ar(TOTAL_PAGES)}
+                                {ar(wirdFrom)} من {ar(TOTAL_PAGES)}
                             </span>
                             <span className="wr-stat-label">موضعك</span>
                         </div>
                     </div>
                 </div>
+            </Group>
+
+            <Group label="فهرس السور" heading="كل سور القرآن الكريم">
+                <div className="wr-actions">
+                    <button
+                        type="button"
+                        className="wr-btn wr-btn-ghost"
+                        aria-expanded={indexOpen}
+                        onClick={() => setIndexOpen((v) => !v)}
+                    >
+                        {indexOpen ? 'إغلاق الفهرس' : '📖 افتحي فهرس السور'}
+                    </button>
+                </div>
+                <p className="wr-hint">اختاري أي سورة تقراها من غير ما موضع وردك اليومي يتغيّر.</p>
+                {indexOpen && (
+                    <ul className="wr-surah-index" role="list">
+                        {SURAHS.map((name, i) => {
+                            const page = pageOf(i + 1, 1);
+                            return (
+                                <li key={`${i + 1}`}>
+                                    <button
+                                        type="button"
+                                        className={`wr-surah-item${browse === page ? ' is-on' : ''}`}
+                                        aria-current={browse === page ? 'true' : undefined}
+                                        onClick={() => openSurah(i + 1)}
+                                    >
+                                        <span className="wr-surah-idx">{ar(i + 1)}</span>
+                                        <span className="wr-surah-title">سورة {name}</span>
+                                        <span className="wr-surah-page">صفحة {ar(page)}</span>
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                )}
             </Group>
 
             <Group label="علاماتي" heading="أين وصلت في القراءة">
@@ -451,6 +510,16 @@ export function Quran() {
             </Group>
 
             <Group label="نص الورد" heading="اقرأ وردك">
+                {browse !== null && (
+                    <div className="wr-browse-bar" role="status">
+                        <span className="wr-browse-text">
+                            بتقراي من الفهرس: {rangeLabel}. وردك اليومي وموضعك زي ما هما.
+                        </span>
+                        <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={backToWird}>
+                            رجوع لوردي
+                        </button>
+                    </div>
+                )}
                 <Mushaf
                     from={from}
                     to={to}
