@@ -262,6 +262,9 @@ export function Quran() {
     const [picked, setPicked] = useState<Pos | null>(null);
     const [cur, setCur] = useState<Step | null>(null);
     const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
+    // المسار اللي شغال فعلاً: ملف متصل للسورة ولا ملف لكل آية. بيظهر في شريط التشغيل
+    // عشان أي حد يعرف من غير أدوات مطوّرين.
+    const [path, setPath] = useState<'cont' | 'ayah' | null>(null);
     const [err, setErr] = useState('');
     // وقت القراءة بس: الشريط رفيع، وأول ما التلاوة تشتغل أو تختار آية يرجع كامل.
     const compactPlayer = !playerOpen && status === 'idle' && !picked;
@@ -302,6 +305,9 @@ export function Quran() {
     const contTokenRef = useRef(0);
     const lastVerseRef = useRef('');
     const contStartRef = useRef<(i: number) => void>(() => undefined);
+    const playAyahRef = useRef<(i: number) => void>(() => undefined);
+    // لو ملف السورة المتصل فشل مرة، منحاولش تاني في نفس الجلسة ونكمّل بملف الآية.
+    const contFailRef = useRef(false);
 
     const rangeAyahs = useMemo(() => {
         const out: Pos[] = [];
@@ -319,6 +325,15 @@ export function Quran() {
             au.onpause = () => setStatus((x) => (x === 'playing' ? 'paused' : x));
             au.onended = () => nextRef.current();
             au.onerror = () => {
+                // ملف السورة المتصل لو فشل، نكمّل بملف الآية بدل ما نقف.
+                if (contRef.current) {
+                    const i = idxRef.current;
+                    contRef.current = null;
+                    contFailRef.current = true;
+                    setPath('ayah');
+                    playAyahRef.current(i);
+                    return;
+                }
                 setStatus('error');
                 setErr(navigator.onLine ? 'تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.' : offlineMsg);
             };
@@ -340,6 +355,7 @@ export function Quran() {
         contRef.current = null;
         contTokenRef.current += 1;
         lastVerseRef.current = '';
+        setPath(null);
         setCur(null);
         setStatus('idle');
         setErr('');
@@ -375,6 +391,7 @@ export function Quran() {
                 return;
             }
             setStatus('loading');
+            setPath('ayah');
             const au = getAudio();
             contRef.current = null;
             au.ontimeupdate = null;
@@ -391,6 +408,8 @@ export function Quran() {
         },
         [followPage, getAudio, stop],
     );
+
+    playAyahRef.current = playAyah;
 
     // الآية اللي بتتلا في اللحظة دي من توقيتات الملف المتصل: هي اللي بتحرّك
     // الصفحة والوقفة الساكتة في آخر الجزء.
@@ -471,6 +490,7 @@ export function Quran() {
             }
             contRef.current = { surah: st.s, verses: data.verses };
             lastVerseRef.current = '';
+            setPath('cont');
             idxRef.current = i;
             setCur(st);
             setErr('');
@@ -513,7 +533,7 @@ export function Quran() {
                 setErr(offlineMsg);
                 return;
             }
-            if (continuousReciterId(reciterRef.current)) {
+            if (!contFailRef.current && continuousReciterId(reciterRef.current)) {
                 contStartRef.current(i);
                 return;
             }
@@ -578,6 +598,7 @@ export function Quran() {
 
     function changeReciter(id: string) {
         reciterRef.current = id;
+        contFailRef.current = false;
         setRec({ id });
         if (cur) playStep(idxRef.current);
     }
@@ -605,7 +626,7 @@ export function Quran() {
         status === 'error'
             ? err
             : cur
-              ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}`
+              ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}${path ? ` · ${path === 'cont' ? 'متصلة' : 'آية بآية'}` : ''}`
               : 'الضغط على أي آية يحدّدها، وزر التشغيل يبدأ سماع الورد.';
 
     const rangeLabel =
