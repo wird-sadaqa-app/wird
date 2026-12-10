@@ -5,6 +5,7 @@ import { HIZB, JUZ, JUZ_WORD, RUB } from '../data/pageMeta';
 import { ar, dayKey, shiftDay } from '../lib/format';
 import hero from '../photos/hero.jpg';
 import { RECITERS, ayahUrl, buildSteps, type Step } from '../lib/audio';
+import { continuousReciterId, loadSurahAudio, verseAt, type SurahAudio, type VerseTiming } from '../lib/continuous';
 
 type Pos = [number, number];
 type Marks = { red: Pos | null; yellow: Pos | null };
@@ -296,6 +297,11 @@ export function Quran() {
     const rangeRef = useRef<[number, number]>([wirdFrom, wirdTo]);
     rangeRef.current = [wirdFrom, wirdTo];
     const nextRef = useRef<() => void>(() => undefined);
+    // التلاوة المتصلة: السورة اللي شغالة في المشغّل وتوقيتات آياتها.
+    const contRef = useRef<{ surah: number; verses: VerseTiming[] } | null>(null);
+    const contTokenRef = useRef(0);
+    const lastVerseRef = useRef('');
+    const contStartRef = useRef<(i: number) => void>(() => undefined);
 
     const rangeAyahs = useMemo(() => {
         const out: Pos[] = [];
@@ -324,36 +330,45 @@ export function Quran() {
     const stop = useCallback(() => {
         const au = audioRef.current;
         if (au) {
+            au.onended = null;
+            au.ontimeupdate = null;
             au.pause();
             au.removeAttribute('src');
+            au.dataset.cont = '';
             au.load();
         }
+        contRef.current = null;
+        contTokenRef.current += 1;
+        lastVerseRef.current = '';
         setCur(null);
         setStatus('idle');
         setErr('');
     }, []);
 
-    const playStep = useCallback(
+    // الصفحة تتبع التلاوة: أول ما الآية اللي بتتلا تبقى في صفحة تانية، نقلب الصفحة
+    // بنفسها ونفضل في نفس مكان القراءة، والتلاوة ما بتقفش عند آخر آية في الصفحة.
+    const followPage = useCallback((s: number, a: number) => {
+        const pageNow = pageOf(s, a);
+        const [fromNow, toNow] = rangeRef.current;
+        if (pageNow < fromNow || pageNow > toNow) {
+            if (browseRef.current !== null) setBrowse(pageNow);
+            else setWird({ ...wirdRef.current, pos: pageNow });
+        }
+    }, []);
+
+    // مسار الاحتياط: ملف لكل آية من everyayah، للقرّاء اللي مالهمش ملف متصل
+    // أو لو التوقيتات ما وصلتش.
+    const playAyah = useCallback(
         (i: number) => {
             const st = stepsRef.current[i];
             if (!st) {
-                // آخر آية في الجزء: وقفة ساكتة. الصفحة تفضل مكانها، والشريط يرجع لحالته.
                 stop();
                 return;
             }
             idxRef.current = i;
             setCur(st);
             setErr('');
-            // الصفحة تتبع التلاوة: أول ما الآية اللي بتتلا تبقى في صفحة تانية، نقلب الصفحة
-            // بنفسها ونفضل في نفس مكان القراءة، والتلاوة ما بتقفش عند آخر آية في الصفحة.
-            if (!st.bism) {
-                const pageNow = pageOf(st.s, st.a);
-                const [fromNow, toNow] = rangeRef.current;
-                if (pageNow < fromNow || pageNow > toNow) {
-                    if (browseRef.current !== null) setBrowse(pageNow);
-                    else setWird({ ...wirdRef.current, pos: pageNow });
-                }
-            }
+            if (!st.bism) followPage(st.s, st.a);
             if (!navigator.onLine) {
                 setStatus('error');
                 setErr(offlineMsg);
@@ -361,6 +376,10 @@ export function Quran() {
             }
             setStatus('loading');
             const au = getAudio();
+            contRef.current = null;
+            au.ontimeupdate = null;
+            au.onended = () => nextRef.current();
+            au.dataset.cont = '';
             au.src = ayahUrl(reciterRef.current, st.s, st.a);
             au.play().catch(() => undefined);
             const nx = stepsRef.current[i + 1];
@@ -370,7 +389,137 @@ export function Quran() {
                 pre.src = ayahUrl(reciterRef.current, nx.s, nx.a);
             }
         },
-        [getAudio, stop],
+        [followPage, getAudio, stop],
+    );
+
+    // الآية اللي بتتلا في اللحظة دي من توقيتات الملف المتصل: هي اللي بتحرّك
+    // الصفحة والوقفة الساكتة في آخر الجزء.
+    const contTime = useCallback(() => {
+        const au = audioRef.current;
+        const c = contRef.current;
+        if (!au || !c) return;
+        const ms = au.currentTime * 1000;
+        const last = stepsRef.current[stepsRef.current.length - 1];
+        // وقفة ساكتة عند آخر الجزء: آخر آية في القائمة خلصت، من غير أي رسالة.
+        if (last && !last.bism && last.s === c.surah) {
+            const end = c.verses.find((v) => v.a === last.a);
+            if (end && ms >= end.to - 80) {
+                stop();
+                return;
+            }
+        }
+        const v = verseAt(c.verses, ms);
+        if (!v) return;
+        const key = `${v.s}:${v.a}`;
+        if (key === lastVerseRef.current) return;
+        lastVerseRef.current = key;
+        const at = stepsRef.current.findIndex((x) => !x.bism && x.s === v.s && x.a === v.a);
+        if (at >= 0) idxRef.current = at;
+        setCur({ s: v.s, a: v.a, bism: false });
+        followPage(v.s, v.a);
+    }, [followPage, stop]);
+
+    const contNext = useCallback(
+        (from: number) => {
+            const c = contRef.current;
+            if (!c) {
+                stop();
+                return;
+            }
+            // خلصت السورة والقائمة لسه فيها السورة اللي بعدها.
+            const nextIdx = stepsRef.current.findIndex((x, k) => k > idxRef.current && x.s !== c.surah);
+            if (nextIdx < 0) {
+                stop();
+                return;
+            }
+            contStartRef.current(nextIdx);
+        },
+        [stop],
+    );
+
+    const contStart = useCallback(
+        async (i: number) => {
+            const st = stepsRef.current[i];
+            if (!st) {
+                stop();
+                return;
+            }
+            const rid = continuousReciterId(reciterRef.current);
+            if (!rid) {
+                playAyah(i);
+                return;
+            }
+            const token = (contTokenRef.current += 1);
+            setStatus('loading');
+            let data: SurahAudio;
+            try {
+                data = await loadSurahAudio(rid, st.s);
+            } catch {
+                if (token === contTokenRef.current) playAyah(i);
+                return;
+            }
+            if (token !== contTokenRef.current) return;
+            if (!navigator.onLine) {
+                setStatus('error');
+                setErr(offlineMsg);
+                return;
+            }
+            const verse = st.bism ? data.verses[0] : data.verses.find((v) => v.a === st.a);
+            if (!verse) {
+                playAyah(i);
+                return;
+            }
+            contRef.current = { surah: st.s, verses: data.verses };
+            lastVerseRef.current = '';
+            idxRef.current = i;
+            setCur(st);
+            setErr('');
+            if (!st.bism) followPage(st.s, st.a);
+            const au = getAudio();
+            au.onended = () => contNext(i);
+            au.ontimeupdate = contTime;
+            au.dataset.cont = data.url;
+            if (au.src !== data.url) au.src = data.url;
+            const at = (st.bism ? 0 : verse.from) / 1000;
+            const go = () => {
+                try {
+                    au.currentTime = at;
+                } catch {
+                    /* الملف لسه ما جهزش */
+                }
+                au.play().catch(() => undefined);
+            };
+            if (au.readyState >= 1) go();
+            else au.addEventListener('loadedmetadata', go, { once: true });
+        },
+        [contNext, contTime, followPage, getAudio, playAyah, stop],
+    );
+    contStartRef.current = (i: number) => {
+        void contStart(i);
+    };
+
+    const playStep = useCallback(
+        (i: number) => {
+            const st = stepsRef.current[i];
+            if (!st) {
+                // آخر آية في الجزء: وقفة ساكتة. الصفحة تفضل مكانها، والشريط يرجع لحالته.
+                stop();
+                return;
+            }
+            if (!navigator.onLine) {
+                idxRef.current = i;
+                setCur(st);
+                setStatus('error');
+                setErr(offlineMsg);
+                return;
+            }
+            if (continuousReciterId(reciterRef.current)) {
+                contStartRef.current(i);
+                return;
+            }
+            playAyah(i);
+        },
+        [playAyah, stop],
     );
     nextRef.current = () => playStep(idxRef.current + 1);
 
@@ -380,6 +529,7 @@ export function Quran() {
             if (au) {
                 au.onended = null;
                 au.onerror = null;
+                au.ontimeupdate = null;
                 au.pause();
             }
         },
@@ -685,7 +835,7 @@ export function Quran() {
                 />
                 <Caption>نص المصحف بالرسم العثماني، رواية حفص عن عاصم.</Caption>
                 <Caption>السحب يميناً أو يساراً يقلّب الورد، والقراءة تكمل من السورة التالية عند نهاية السورة.</Caption>
-                <Caption>الصوت من موقع everyayah.com ويحتاج إنترنت. القرّاء: العفاسي، عبد الباسط، الحصري، المنشاوي، السديس، الشاطري، الغامدي، الحذيفي.</Caption>
+                <Caption>الصوت من everyayah.com وquranicaudio.com ويحتاج إنترنت. القرّاء: العفاسي، عبد الباسط، الحصري، المنشاوي، السديس، الشاطري، الغامدي، الحذيفي.</Caption>
             </Group>
 
             <Caption>{saved.message}</Caption>
