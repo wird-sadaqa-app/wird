@@ -264,7 +264,7 @@ export function Quran() {
     const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
     // المسار اللي شغال فعلاً: ملف متصل للسورة ولا ملف لكل آية. بيظهر في شريط التشغيل
     // عشان أي حد يعرف من غير أدوات مطوّرين.
-    const [path, setPath] = useState<'cont' | 'ayah' | null>(null);
+    const [path, setPath] = useState<'cont' | 'mix' | 'ayah' | null>(null);
     const [err, setErr] = useState('');
     // وقت القراءة بس: الشريط رفيع، وأول ما التلاوة تشتغل أو تختار آية يرجع كامل.
     const compactPlayer = !playerOpen && status === 'idle' && !picked;
@@ -306,6 +306,12 @@ export function Quran() {
     const lastVerseRef = useRef('');
     const contStartRef = useRef<(i: number) => void>(() => undefined);
     const playAyahRef = useRef<(i: number) => void>(() => undefined);
+    // تشغيل بدون فواصل للقرّاء اللي مالهمش ملف سورة متصل: ملفات الآيات تتجدول
+    // على ساعة صوت واحدة، فتبقى التلاوة مكمّلة من غير وقفة بين آية وآية.
+    type GSeg = { idx: number; start: number; dur: number; src: AudioBufferSourceNode };
+    const gRef = useRef<{ ctx: AudioContext; gain: GainNode; buf: Map<string, Promise<AudioBuffer>>; plan: GSeg[]; timer: number | null; end: number; planned: number } | null>(null);
+    const gChainRef = useRef<() => void>(() => undefined);
+    const gTickRef = useRef<() => void>(() => undefined);
     // لو ملف السورة المتصل فشل مرة، منحاولش تاني في نفس الجلسة ونكمّل بملف الآية.
     const contFailRef = useRef(false);
 
@@ -355,6 +361,7 @@ export function Quran() {
         contRef.current = null;
         contTokenRef.current += 1;
         lastVerseRef.current = '';
+        gStop();
         setPath(null);
         setCur(null);
         setStatus('idle');
@@ -407,6 +414,153 @@ export function Quran() {
             }
         },
         [followPage, getAudio, stop],
+    );
+
+    const gReady = useCallback(() => {
+        if (gRef.current) return gRef.current;
+        const C = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (!C) return null;
+        const ctx: AudioContext = new C();
+        const gain = ctx.createGain();
+        gain.connect(ctx.destination);
+        gRef.current = { ctx, gain, buf: new Map(), plan: [], timer: null, end: 0, planned: -1 };
+        return gRef.current;
+    }, []);
+
+    const gBuf = useCallback((g: NonNullable<ReturnType<typeof gReady>>, url: string) => {
+        const hit = g.buf.get(url);
+        if (hit) return hit;
+        const p = fetch(url, { mode: 'cors' })
+            .then((r) => {
+                if (!r.ok) throw new Error('audio');
+                return r.arrayBuffer();
+            })
+            .then((b) => g.ctx.decodeAudioData(b));
+        g.buf.set(url, p);
+        p.catch(() => g.buf.delete(url));
+        if (g.buf.size > 8) {
+            const first = g.buf.keys().next().value;
+            if (first && first !== url) g.buf.delete(first);
+        }
+        return p;
+    }, []);
+
+    const gStop = useCallback(() => {
+        const g = gRef.current;
+        if (!g) return;
+        for (const seg of g.plan) {
+            try {
+                seg.src.stop();
+            } catch {
+                /* خلص من نفسه */
+            }
+        }
+        g.plan = [];
+        g.end = 0;
+        g.planned = -1;
+        if (g.timer !== null) {
+            window.clearInterval(g.timer);
+            g.timer = null;
+        }
+    }, []);
+
+    const gChain = useCallback(() => {
+        const g = gRef.current;
+        if (!g || g.plan.length >= 3) return;
+        const last = g.plan[g.plan.length - 1];
+        const i = last ? last.idx + 1 : idxRef.current;
+        const st = stepsRef.current[i];
+        if (!st || i <= g.planned) return;
+        g.planned = i;
+        const at = last ? last.start + last.dur : g.ctx.currentTime + 0.06;
+        gBuf(g, ayahUrl(reciterRef.current, st.s, st.a))
+            .then((buf) => {
+                const gg = gRef.current;
+                if (!gg || gg.plan.length >= 4) return;
+                const src = gg.ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(gg.gain);
+                src.start(at);
+                gg.plan.push({ idx: i, start: at, dur: buf.duration, src });
+                gg.end = at + buf.duration;
+                gChainRef.current();
+            })
+            .catch(() => {
+                if (gRef.current) gRef.current.end = 0;
+                setStatus('error');
+                setErr('تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.');
+            });
+    }, [gBuf]);
+    gChainRef.current = gChain;
+
+    const gTick = useCallback(() => {
+        const g = gRef.current;
+        if (!g) return;
+        const now = g.ctx.currentTime;
+        while (g.plan.length && g.plan[0].start + g.plan[0].dur <= now) g.plan.shift();
+        const cur = g.plan[0];
+        if (!cur) {
+            // خلصت آخر آية في القائمة: وقفة ساكتة عند نهاية الجزء.
+            if (g.end > 0 && now >= g.end - 0.02) stop();
+            return;
+        }
+        if (cur.idx !== idxRef.current) {
+            idxRef.current = cur.idx;
+            const st = stepsRef.current[cur.idx];
+            if (st) {
+                setCur(st);
+                if (!st.bism) followPage(st.s, st.a);
+            }
+        }
+        if (g.plan.length < 3) gChainRef.current();
+    }, [followPage, stop]);
+    gTickRef.current = gTick;
+
+    const gPlay = useCallback(
+        async (i: number) => {
+            const st = stepsRef.current[i];
+            if (!st) {
+                stop();
+                return;
+            }
+            const g = gReady();
+            if (!g) {
+                playAyahRef.current(i);
+                return;
+            }
+            idxRef.current = i;
+            setCur(st);
+            setErr('');
+            setPath('mix');
+            if (!st.bism) followPage(st.s, st.a);
+            if (!navigator.onLine) {
+                setStatus('error');
+                setErr(offlineMsg);
+                return;
+            }
+            setStatus('loading');
+            gStop();
+            try {
+                if (g.ctx.state === 'suspended') await g.ctx.resume();
+                const buf = await gBuf(g, ayahUrl(reciterRef.current, st.s, st.a));
+                if (idxRef.current !== i) return;
+                const at = g.ctx.currentTime + 0.06;
+                const src = g.ctx.createBufferSource();
+                src.buffer = buf;
+                src.connect(g.gain);
+                src.start(at);
+                g.plan.push({ idx: i, start: at, dur: buf.duration, src });
+                g.end = at + buf.duration;
+                g.planned = i;
+                setStatus('playing');
+                if (g.timer === null) g.timer = window.setInterval(() => gTickRef.current(), 150);
+                gChainRef.current();
+            } catch {
+                setStatus('error');
+                setErr('تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.');
+            }
+        },
+        [followPage, gBuf, gStop, gReady, stop],
     );
 
     playAyahRef.current = playAyah;
@@ -537,7 +691,7 @@ export function Quran() {
                 contStartRef.current(i);
                 return;
             }
-            playAyah(i);
+            void gPlay(i);
         },
         [playAyah, stop],
     );
@@ -591,9 +745,26 @@ export function Quran() {
 
     function togglePlay() {
         const au = audioRef.current;
-        if (status === 'playing' && au) au.pause();
-        else if (status === 'paused' && au) au.play().catch(() => undefined);
-        else playFrom(picked);
+        const g = gRef.current;
+        if (status === 'playing') {
+            if (g && g.timer !== null) {
+                g.ctx.suspend().catch(() => undefined);
+                setStatus('paused');
+                return;
+            }
+            if (au) au.pause();
+            return;
+        }
+        if (status === 'paused') {
+            if (g && g.timer !== null) {
+                g.ctx.resume().catch(() => undefined);
+                setStatus('playing');
+                return;
+            }
+            if (au) au.play().catch(() => undefined);
+            return;
+        }
+        playFrom(picked);
     }
 
     function changeReciter(id: string) {
@@ -626,7 +797,7 @@ export function Quran() {
         status === 'error'
             ? err
             : cur
-              ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}${path ? ` · ${path === 'cont' ? 'متصلة' : 'آية بآية'}` : ''}`
+              ? `${status === 'loading' ? 'جارٍ التحميل… ' : ''}${cur.bism ? 'البسملة' : `سورة ${SURAHS[cur.s - 1]} · آية ${ar(cur.a)}`}${path ? ` · ${path === 'cont' ? 'متصلة' : path === 'mix' ? 'متصلة·تجميع' : 'آية بآية'}` : ''}`
               : 'الضغط على أي آية يحدّدها، وزر التشغيل يبدأ سماع الورد.';
 
     const rangeLabel =

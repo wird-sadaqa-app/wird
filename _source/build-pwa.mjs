@@ -3,7 +3,7 @@ let build;
 try { ({ build } = await import('esbuild')); }
 catch { ({ build } = await import('/usr/lib/node_modules/tsx/node_modules/esbuild/lib/main.js')); }
 import fs from 'fs';
-const V = 'wird-v24'; // نسخة الكاش والـ service worker، تتغيّر مع كل نشرة.
+const V = 'wird-v25'; // نسخة الكاش والـ service worker، تتغيّر مع كل نشرة.
 const r = await build({
   entryPoints: ['src/main.tsx'], bundle: true, minify: true, write: false, outdir: 'out',
   format: 'iife', target: ['es2020'], jsx: 'automatic',
