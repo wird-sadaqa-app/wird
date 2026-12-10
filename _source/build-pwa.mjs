@@ -3,6 +3,7 @@ let build;
 try { ({ build } = await import('esbuild')); }
 catch { ({ build } = await import('/usr/lib/node_modules/tsx/node_modules/esbuild/lib/main.js')); }
 import fs from 'fs';
+const V = 'wird-v22'; // نسخة الكاش والـ service worker، تتغيّر مع كل نشرة.
 const r = await build({
   entryPoints: ['src/main.tsx'], bundle: true, minify: true, write: false, outdir: 'out',
   format: 'iife', target: ['es2020'], jsx: 'automatic',
@@ -12,7 +13,7 @@ const r = await build({
 });
 let js = '', css = '';
 for (const f of r.outputFiles) { if (f.path.endsWith('.js')) js = f.text; else if (f.path.endsWith('.css')) css = f.text; }
-js += `\n;if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!window.__r){window.__r=1;location.reload()}hadSW=true});window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js')})}`;
+js += `\n;if('serviceWorker' in navigator&&(location.protocol==='https:'||location.hostname==='localhost')){var hadSW=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(hadSW&&!window.__r){window.__r=1;location.reload()}hadSW=true});window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(function(reg){var check=function(){try{reg.update().catch(function(){})}catch(e){}};check();document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')check()});window.addEventListener('focus',check);setInterval(check,1800000)}).catch(function(){})})}`;
 fs.rmSync('pwa',{recursive:true,force:true}); fs.mkdirSync('pwa');
 fs.writeFileSync('pwa/app.js', js); fs.writeFileSync('pwa/app.css', css);
 for (const f of fs.readdirSync('pwa-src')) fs.copyFileSync('pwa-src/'+f, 'pwa/'+f);
@@ -20,6 +21,7 @@ fs.writeFileSync('pwa/index.html', `<!doctype html>
 <html lang="ar" dir="rtl"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#1f4d43">
+<meta name="app-version" content="${V}">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="وردك اليومي">
@@ -27,8 +29,8 @@ fs.writeFileSync('pwa/index.html', `<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="app.css"></head>
-<body><div id="root"></div><script src="app.js"></script></body></html>`);
+<link rel="stylesheet" href="app.css?v=${V}"></head>
+<body><div id="root"></div><script src="app.js?v=${V}"></script></body></html>`);
 fs.writeFileSync('pwa/manifest.webmanifest', JSON.stringify({
   name: 'وردك اليومي', short_name: 'وردك', description: 'قرآن وأذكار وتسبيح، صدقة جارية',
   lang: 'ar', dir: 'rtl', start_url: './index.html', scope: './', id: './index.html',
@@ -40,8 +42,8 @@ fs.writeFileSync('pwa/manifest.webmanifest', JSON.stringify({
   ],
 }, null, 1));
 const files = ['./','index.html','app.js','app.css','manifest.webmanifest','icon-192.png','icon-512.png','icon-maskable-512.png','apple-touch-icon.png'];
-fs.writeFileSync('pwa/sw.js', `const V='wird-v21';const FILES=${JSON.stringify(files)};
-self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
+fs.writeFileSync('pwa/sw.js', `const V=${JSON.stringify(V)};const FILES=${JSON.stringify(files)};
+self.addEventListener('install',e=>{e.waitUntil(caches.open(V).then(c=>Promise.all(FILES.map(u=>fetch(new Request(u,{cache:'reload'})).then(r=>{if(!r||!r.ok)throw new Error(u);return c.put(u,r)})))).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k!==V).map(k=>caches.delete(k)))).then(()=>self.clients.claim()))});
 self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==self.location.origin)return;
 e.respondWith(caches.match(e.request,{ignoreSearch:true}).then(h=>h||fetch(e.request).catch(()=>caches.match('index.html'))))});

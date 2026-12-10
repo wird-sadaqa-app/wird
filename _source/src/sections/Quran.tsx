@@ -15,6 +15,9 @@ const pageOf = (s: number, a: number): number => {
 };
 
 const TOTAL_PAGES = 604;
+// رقم النسخة اللي شغالة فعلاً على الجهاز، من ميتا في index.html. عشان تتأكد من اللي شغال.
+const APP_VERSION =
+    (typeof document !== 'undefined' && document.querySelector('meta[name="app-version"]')?.getAttribute('content')) || '';
 // إعدادات ملاءمة النص في الصفحة. الأرقام دي هي اللي بتحدد حجم الخط النهائي.
 const FIT = { min: 13.5, max: 19.5, lhMin: 1.88, lhMax: 6.2 };
 // إطار الصفحة: التخين هو الافتراضي. الرفيع متاح بكود فقط لو رجعت ليه، ومفيش زرار للمستخدم.
@@ -517,7 +520,10 @@ export function Quran() {
                 <img className="wr-hero-img" src={hero} alt="حقل قمح عند الغروب" />
                 <div className="wr-hero-scrim" aria-hidden="true" />
                 <div className="wr-hero-body">
-                    <div className="wr-hero-ref">سورة الشورى · الآية {ar(20)}</div>
+                    <div className="wr-hero-ref">
+                        سورة الشورى · الآية {ar(20)}
+                        <span className="wr-ver">{`نسخة ${APP_VERSION.replace(/^wird-v/, '')}`}</span>
+                    </div>
                     <p className="wr-hero-ayah">{AYAH}</p>
                 </div>
             </div>
