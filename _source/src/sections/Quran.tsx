@@ -236,6 +236,8 @@ export function Quran() {
     const [indexOpen, setIndexOpen] = useState(false);
     // شريط الاستماع يكون رفيع وقت القراءة بس، ويتوسّع أول ما تشتغل التلاوة أو تختار آية.
     const [playerOpen, setPlayerOpen] = useState(false);
+    const sectionRef = useRef<HTMLDivElement | null>(null);
+    const playerRef = useRef<HTMLDivElement | null>(null);
     const from = browse === null ? wirdFrom : Math.min(Math.max(browse, 1), TOTAL_PAGES);
     const to = Math.min(from + pageSize - 1, TOTAL_PAGES);
     const doneToday = wird.last === dayKey();
@@ -259,12 +261,37 @@ export function Quran() {
     const [err, setErr] = useState('');
     // وقت القراءة بس: الشريط رفيع، وأول ما التلاوة تشتغل أو تختار آية يرجع كامل.
     const compactPlayer = !playerOpen && status === 'idle' && !picked;
+
+    // الصفحة بتاخد ارتفاع الشريط الحقيقي، مش رقم ثابت: الشريط الرفيع، الكامل، أو الكامل
+    // ومعاه صف الآية المختارة. من غير كده الشريط يغطي آخر سطر في الصفحة.
+    useEffect(() => {
+        const el = playerRef.current;
+        const sec = sectionRef.current;
+        if (!el || !sec) return;
+        const apply = () => {
+            const h = Math.round(el.getBoundingClientRect().height);
+            if (!h) return;
+            sec.style.setProperty('--wr-player-space', `${h + 8}px`);
+            window.dispatchEvent(new Event('resize'));
+        };
+        apply();
+        const ro = new ResizeObserver(apply);
+        ro.observe(el);
+        return () => ro.disconnect();
+    }, []);
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const viewRef = useRef<HTMLDivElement | null>(null);
     const stepsRef = useRef<Step[]>([]);
     const idxRef = useRef(0);
     const reciterRef = useRef(reciter);
     reciterRef.current = reciter;
+    // التلاوة بتكمّل لوحدها من صفحة للي بعدها، فمحتاجين قيم اللحظة دي جوه المشغّل.
+    const wirdRef = useRef(wird);
+    wirdRef.current = wird;
+    const browseRef = useRef(browse);
+    browseRef.current = browse;
+    const rangeRef = useRef<[number, number]>([wirdFrom, wirdTo]);
+    rangeRef.current = [wirdFrom, wirdTo];
     const nextRef = useRef<() => void>(() => undefined);
 
     const rangeAyahs = useMemo(() => {
@@ -307,12 +334,23 @@ export function Quran() {
         (i: number) => {
             const st = stepsRef.current[i];
             if (!st) {
+                // آخر آية في الجزء: وقفة ساكتة. الصفحة تفضل مكانها، والشريط يرجع لحالته.
                 stop();
                 return;
             }
             idxRef.current = i;
             setCur(st);
             setErr('');
+            // الصفحة تتبع التلاوة: أول ما الآية اللي بتتلا تبقى في صفحة تانية، نقلب الصفحة
+            // بنفسها ونفضل في نفس مكان القراءة، والتلاوة ما بتقفش عند آخر آية في الصفحة.
+            if (!st.bism) {
+                const pageNow = pageOf(st.s, st.a);
+                const [fromNow, toNow] = rangeRef.current;
+                if (pageNow < fromNow || pageNow > toNow) {
+                    if (browseRef.current !== null) setBrowse(pageNow);
+                    else setWird({ ...wirdRef.current, pos: pageNow });
+                }
+            }
             if (!navigator.onLine) {
                 setStatus('error');
                 setErr(offlineMsg);
@@ -345,20 +383,36 @@ export function Quran() {
         [],
     );
 
+    // الصفحة كاملة على الشاشة، فمش محتاجين نزوّم عليها كل ما الآية تتغيّر: بنحرّك
+    // الشاشة بس لو الآية اللي بتتلا خرجت من اللي بيتشاف (صفحة طويلة أو تصغير الشاشة).
     useEffect(() => {
         if (cur && !cur.bism) {
             const el = document.getElementById(`ay-${cur.s}-${cur.a}`);
-            if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            const box = el?.closest('.wr-mushaf-text') as HTMLElement | null;
+            if (el && box && box.scrollHeight > box.clientHeight + 4) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
         }
     }, [cur]);
 
+    // قائمة التشغيل بتمتد من الآية اللي تبدأ منها لآخر آية في الجزء الحالي: التلاوة
+    // تكمّل من صفحة للي بعدها لوحدها، وتقف عند حد الجزء مش عند حد الصفحة.
     function playFrom(pos: Pos | null) {
-        let list = rangeAyahs;
-        if (pos) {
-            const k = rangeAyahs.findIndex((x) => x[0] === pos[0] && x[1] === pos[1]);
-            list = k >= 0 ? rangeAyahs.slice(k) : [pos];
+        const start: Pos = pos ?? [PAGES[from - 1][0][0], PAGES[from - 1][0][1]];
+        const startPage = pageOf(start[0], start[1]);
+        const juz = JUZ[startPage - 1];
+        let endPage = startPage;
+        while (endPage < TOTAL_PAGES && JUZ[endPage] === juz) endPage += 1;
+        const list: [number, number][] = [];
+        let started = false;
+        for (let p = startPage; p <= endPage; p += 1) {
+            for (const y of PAGES[p - 1]) {
+                if (!started) {
+                    if (y[0] === start[0] && y[1] === start[1]) started = true;
+                    else continue;
+                }
+                list.push([y[0], y[1]]);
+            }
         }
-        stepsRef.current = buildSteps(list);
+        stepsRef.current = buildSteps(list.length ? list : [start]);
         playStep(0);
     }
 
@@ -458,7 +512,7 @@ export function Quran() {
     }
 
     return (
-        <div className={'wr-section wr-has-player' + (compactPlayer ? ' is-compact' : '')}>
+        <div className={'wr-section wr-has-player' + (compactPlayer ? ' is-compact' : '')} ref={sectionRef}>
             <div className="wr-hero">
                 <img className="wr-hero-img" src={hero} alt="حقل قمح عند الغروب" />
                 <div className="wr-hero-scrim" aria-hidden="true" />
@@ -630,7 +684,7 @@ export function Quran() {
 
             <Caption>{saved.message}</Caption>
 
-            <div className={'wr-player' + (compactPlayer ? ' is-mini' : '')} role="region" aria-label="مشغّل القرآن">
+            <div className={'wr-player' + (compactPlayer ? ' is-mini' : '')} role="region" aria-label="مشغّل القرآن" ref={playerRef}>
                 {compactPlayer && (
                     <div className="wr-pl-mini">
                         <button type="button" className="wr-pl-ic wr-pl-main wr-pl-mini-btn" aria-label="تشغيل الورد" onClick={togglePlay}>
