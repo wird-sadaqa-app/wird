@@ -490,10 +490,10 @@ body {
     position: relative;
     display: flex;
     flex-direction: column;
-    height: calc(100svh - 155px);
+    height: calc(100svh - var(--wr-player-space, 104px));
     min-height: 300px;
     overflow: hidden;
-    padding: 7px 12px 6px;
+    padding: 5px 8px 4px;
     border: 2px solid #b9995c;
     border-radius: 10px;
     background: #FFFFFF;
@@ -562,11 +562,15 @@ body {
     overflow: hidden;
     display: flex;
     align-items: flex-start;
-    padding: 0 1px;
+    padding: 0;
 }
 
 .wr-flow {
     width: 100%;
+    /* الحبر: تخنين بسيط للرسم العثماني بدل الخط العريض المصطنع، اللي بيلخبط وصلات
+       الحروف وعلامات التشكيل. ربع بكسل على الحدود بس، والحشو الداخلي يفضل زي ما هو. */
+    -webkit-text-stroke: 0.5px currentColor;
+    paint-order: stroke fill;
 }
 
 .wr-mp-foot {
@@ -641,8 +645,8 @@ body {
     display: flex;
     align-items: center;
     gap: 7px;
-    margin: 4px 0 3px;
-    padding: 3px 0;
+    margin: 2px 0;
+    padding: 2px 0;
     line-height: 1.6;
     border-top: 1px solid #d3bb8a;
     border-bottom: 1px solid #d3bb8a;
@@ -675,8 +679,8 @@ body {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin: 0 0 3px;
-    line-height: 1.8;
+    margin: 0 0 2px;
+    line-height: 1.65;
     font-family: 'Amiri Quran', serif;
     font-size: 15px;
     color: #3f3a33;
@@ -1081,7 +1085,16 @@ body {
 .wr-mark-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #fff; border: 1px solid var(--wr-line); border-radius: 14px; padding: 10px 12px; }
 .wr-mark-text { flex: 1 1 100%; font-size: 14px; line-height: 1.7; }
 .wr-btn.wr-sm { padding: 6px 14px; min-height: 36px; font-size: 13px; }
-.wr-has-player { padding-bottom: 190px; }
+.wr-has-player { --wr-player-space: 104px; padding-bottom: 190px; }
+/* وضع القراءة: شريط الاستماع رفيع، والصفحة تاخد المساحة اللي اتوفّرت. */
+.wr-has-player.is-compact { --wr-player-space: 62px; padding-bottom: 140px; }
+.wr-player.is-mini { padding: 4px 10px calc(4px + env(safe-area-inset-bottom)); }
+.wr-player.is-mini .wr-pl-full { display: none; }
+.wr-pl-mini { display: flex; align-items: center; gap: 10px; min-height: 46px; }
+.wr-pl-mini-btn { width: 38px; height: 38px; font-size: 15px; }
+.wr-pl-mini-label { flex: 1 1 auto; min-width: 0; font-size: 13px; color: var(--wr-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.wr-pl-mini-label b { color: var(--wr-green); font-weight: 600; }
+.wr-pl-mini-more { appearance: none; border: 1px solid var(--wr-line); background: #fff; border-radius: 50%; width: 38px; height: 38px; font-size: 15px; color: var(--wr-green); cursor: pointer; flex: none; }
 .wr-player { position: fixed; left: 0; right: 0; bottom: 0; z-index: 20; background: #fffdf8; border-top: 1px solid var(--wr-line); box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.08); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); max-width: 760px; margin: 0 auto; }
 .wr-pick { margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px dashed var(--wr-line); }
 .wr-pick-title { font-size: 13px; font-weight: 600; color: var(--wr-green); margin-bottom: 6px; }

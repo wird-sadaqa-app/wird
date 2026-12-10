@@ -15,6 +15,8 @@ const pageOf = (s: number, a: number): number => {
 };
 
 const TOTAL_PAGES = 604;
+// إعدادات ملاءمة النص في الصفحة. الأرقام دي هي اللي بتحدد حجم الخط النهائي.
+const FIT = { min: 13.5, max: 19.5, lhMin: 1.88, lhMax: 6.2 };
 // إطار الصفحة: التخين هو الافتراضي. الرفيع متاح بكود فقط لو رجعت ليه، ومفيش زرار للمستخدم.
 const THIN_FRAME = false;
 const AMOUNTS = [1, 2, 4, 8, 20];
@@ -52,6 +54,7 @@ function Mushaf({
     onPick,
     onTurn,
     viewRef,
+    compact,
 }: {
     from: number;
     to: number;
@@ -60,6 +63,7 @@ function Mushaf({
     onPick: (s: number, a: number) => void;
     onTurn: (dir: number) => void;
     viewRef: React.MutableRefObject<HTMLDivElement | null>;
+    compact: boolean;
 }) {
     const pages = [];
     for (let p = from; p <= to; p += 1) pages.push(p);
@@ -67,61 +71,61 @@ function Mushaf({
     const touch = useRef<{ x: number; y: number; t: number } | null>(null);
     const swipedAt = useRef(0);
 
-    // الصفحة تظهر كاملة زي صفحة المصحف: النص في وسط الصفحة، وحجم الخط في مدى صغير
-    // متّسق، والصفحة الخفيفة تتوزّع سطورها على ارتفاع الصفحة بدل ما تتكدّس فوق.
+    // الصفحة تظهر كاملة زي صفحة المصحف: النص في وسط الصفحة، وحجم الخط أكبر ما يمكن
+    // بحيث الصفحة تفضل كاملة من غير تمرير، والصفحة الخفيفة تتوزّع سطورها على ارتفاع
+    // الصفحة بدل ما تتكدّس فوق.
     useEffect(() => {
         const root = viewRef.current;
         if (!root) return;
+        const cfg = FIT;
         const fit = () => {
             root.querySelectorAll<HTMLElement>('.wr-page').forEach((pg) => {
                 const box = pg.querySelector<HTMLElement>('.wr-mushaf-text');
                 const flow = pg.querySelector<HTMLElement>('.wr-flow');
                 if (!box || !flow) return;
                 pg.classList.remove('is-tall');
-                flow.style.lineHeight = '2.05';
-                flow.style.fontSize = '13px';
+                flow.style.lineHeight = cfg.lhMin.toFixed(2);
+                flow.style.fontSize = `${cfg.min}px`;
                 const avail = box.clientHeight;
                 if (!avail) return;
-                const fits = () => flow.getBoundingClientRect().height <= avail;
-                let lo = 10.6;
-                let hi = 19.5;
-                let best = 10.6;
-                for (let i = 0; i < 10; i += 1) {
-                    const mid = (lo + hi) / 2;
-                    flow.style.fontSize = `${mid}px`;
-                    if (fits()) {
-                        best = mid;
-                        lo = mid;
-                    } else hi = mid;
+                const h = () => flow.getBoundingClientRect().height;
+                let best = cfg.min;
+                if (h() <= avail) {
+                    let lo = cfg.min;
+                    let hi = Math.max(cfg.max, cfg.min);
+                    for (let i = 0; i < 14; i += 1) {
+                        const mid = (lo + hi) / 2;
+                        flow.style.fontSize = `${mid}px`;
+                        if (h() <= avail) {
+                            best = mid;
+                            lo = mid;
+                        } else hi = mid;
+                    }
                 }
+                // بنقرّب لتحت عشان الصفحة تفضل كاملة من غير تمرير.
+                best = Math.floor(best * 10) / 10;
                 flow.style.fontSize = `${best.toFixed(1)}px`;
-                // ضبط أخير: لو مقاسات الخط اتغيّرت بعد التحميل، نصغّر بالتدريج
-                // بدل ما السطر الأخير يتقطع أو الصفحة تحتاج تمرير.
                 let guard = 0;
-                while (flow.getBoundingClientRect().height > avail && guard < 10) {
-                    best -= 0.2;
+                while (h() > avail && best > cfg.min - 2 && guard < 20) {
+                    best = Math.round((best - 0.1) * 10) / 10;
                     flow.style.fontSize = `${best.toFixed(1)}px`;
                     guard += 1;
                 }
                 // الصفحة الخفيفة: نوسّع تباعد السطور بالتدريج لحد ما الصفحة تتملى،
                 // لأن شريط السورة والبسملة ارتفاعهم ثابت ومش بيكبروا مع التباعد.
-                let lhNow = 2.05;
-                let up = 0;
-                while (flow.getBoundingClientRect().height < avail * 0.97 && lhNow < 6.2 && up < 40) {
-                    lhNow += 0.15;
+                let lhNow = cfg.lhMin;
+                let steps = 0;
+                while (h() < avail * 0.985 && lhNow < cfg.lhMax && steps < 300) {
+                    lhNow = Math.round((lhNow + 0.05) * 100) / 100;
                     flow.style.lineHeight = lhNow.toFixed(2);
-                    up += 1;
+                    steps += 1;
                 }
-                let down = 0;
-                while (flow.getBoundingClientRect().height > avail && lhNow > 2.05 && down < 40) {
-                    lhNow -= 0.1;
+                while (h() > avail && lhNow > cfg.lhMin && steps < 600) {
+                    lhNow = Math.round((lhNow - 0.05) * 100) / 100;
                     flow.style.lineHeight = lhNow.toFixed(2);
-                    down += 1;
+                    steps += 1;
                 }
-                if (flow.getBoundingClientRect().height > avail + 6) {
-                    flow.style.lineHeight = '2.05';
-                    if (flow.getBoundingClientRect().height > avail + 6) pg.classList.add('is-tall');
-                }
+                if (h() > avail + 2) pg.classList.add('is-tall');
             });
         };
         fit();
@@ -136,7 +140,7 @@ function Mushaf({
             window.clearTimeout(later2);
             window.removeEventListener('resize', fit);
         };
-    }, [from, to, viewRef]);
+    }, [from, to, viewRef, compact]);
 
     // A mushaf is turned from its left edge to the right, so a rightward swipe goes on to
     // the next page and a leftward one goes back. A drag that is mostly vertical is left
@@ -230,6 +234,8 @@ export function Quran() {
     // التصفّح من الفهرس مايلمسش موضع الورد: browse حالة منفصلة، وwird.pos يفضل زي ما هو.
     const [browse, setBrowse] = useState<number | null>(null);
     const [indexOpen, setIndexOpen] = useState(false);
+    // شريط الاستماع يكون رفيع وقت القراءة بس، ويتوسّع أول ما تشتغل التلاوة أو تختار آية.
+    const [playerOpen, setPlayerOpen] = useState(false);
     const from = browse === null ? wirdFrom : Math.min(Math.max(browse, 1), TOTAL_PAGES);
     const to = Math.min(from + pageSize - 1, TOTAL_PAGES);
     const doneToday = wird.last === dayKey();
@@ -251,6 +257,8 @@ export function Quran() {
     const [cur, setCur] = useState<Step | null>(null);
     const [status, setStatus] = useState<'idle' | 'loading' | 'playing' | 'paused' | 'error'>('idle');
     const [err, setErr] = useState('');
+    // وقت القراءة بس: الشريط رفيع، وأول ما التلاوة تشتغل أو تختار آية يرجع كامل.
+    const compactPlayer = !playerOpen && status === 'idle' && !picked;
     const audioRef = useRef<HTMLAudioElement | null>(null);
     const viewRef = useRef<HTMLDivElement | null>(null);
     const stepsRef = useRef<Step[]>([]);
@@ -450,7 +458,7 @@ export function Quran() {
     }
 
     return (
-        <div className="wr-section wr-has-player">
+        <div className={'wr-section wr-has-player' + (compactPlayer ? ' is-compact' : '')}>
             <div className="wr-hero">
                 <img className="wr-hero-img" src={hero} alt="حقل قمح عند الغروب" />
                 <div className="wr-hero-scrim" aria-hidden="true" />
@@ -613,6 +621,7 @@ export function Quran() {
                     onPick={(a, b) => setPicked([a, b])}
                     onTurn={turn}
                     viewRef={viewRef}
+                    compact={compactPlayer}
                 />
                 <Caption>نص المصحف بالرسم العثماني، رواية حفص عن عاصم.</Caption>
                 <Caption>السحب يميناً أو يساراً يقلّب الورد، والقراءة تكمل من السورة التالية عند نهاية السورة.</Caption>
@@ -621,7 +630,21 @@ export function Quran() {
 
             <Caption>{saved.message}</Caption>
 
-            <div className="wr-player" role="region" aria-label="مشغّل القرآن">
+            <div className={'wr-player' + (compactPlayer ? ' is-mini' : '')} role="region" aria-label="مشغّل القرآن">
+                {compactPlayer && (
+                    <div className="wr-pl-mini">
+                        <button type="button" className="wr-pl-ic wr-pl-main wr-pl-mini-btn" aria-label="تشغيل الورد" onClick={togglePlay}>
+                            ▶
+                        </button>
+                        <span className="wr-pl-mini-label">
+                            الاستماع للورد · <b>{RECITERS.find((r) => r.id === reciter)?.name}</b>
+                        </span>
+                        <button type="button" className="wr-pl-mini-more" aria-label="خيارات المشغّل" onClick={() => setPlayerOpen(true)}>
+                            ⌃
+                        </button>
+                    </div>
+                )}
+                <div className="wr-pl-full">
                 {picked && (
                     <div className="wr-pick">
                         <div className="wr-pick-title">
@@ -678,6 +701,7 @@ export function Quran() {
                 </div>
                 <div className={`wr-pl-status${status === 'error' ? ' is-err' : ''}`} aria-live="polite">
                     {statusText}
+                </div>
                 </div>
             </div>
         </div>
