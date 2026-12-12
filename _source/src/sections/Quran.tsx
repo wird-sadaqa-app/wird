@@ -897,7 +897,7 @@ export function Quran() {
             </div>
             <div className="wr-hero-note">رسم توضيحي</div>
 
-            <Group label="ورد القرآن" heading="وردك من المصحف">
+            <Group label="ورد القرآن" heading="الورد من المصحف">
                 <div className={`wr-wird${doneToday ? ' is-done' : ''}`}>
                     <div className="wr-wird-top">
                         <div>
@@ -964,7 +964,7 @@ export function Quran() {
                             <span className="wr-stat-num wr-stat-small">
                                 {ar(wirdFrom)} من {ar(TOTAL_PAGES)}
                             </span>
-                            <span className="wr-stat-label">موضعك</span>
+                            <span className="wr-stat-label">موضع القراءة</span>
                         </div>
                     </div>
                 </div>
@@ -1022,7 +1022,7 @@ export function Quran() {
                         {juzIndexOpen ? 'إغلاق فهرس الأجزاء' : 'عرض فهرس الأجزاء'}
                     </button>
                 </div>
-                <p className="wr-hint">اختاري أي جزء عشان تفتحي أول صفحة فيه، من غير ما يتغيّر مكان وردك.</p>
+                <p className="wr-hint">الضغط على أي جزء يفتح أول صفحة فيه، من غير ما يتغيّر مكان الورد اليومي.</p>
                 {juzIndexOpen && (
                     <ul className="wr-surah-index" role="list" aria-label="فهرس الأجزاء">
                         {JUZ_START_PAGES.map((page, i) => (
@@ -1045,7 +1045,7 @@ export function Quran() {
 
             <Group label="علاماتي" heading="موضع القراءة">
                 {!marks.red && !marks.yellow ? (
-                    <p className="wr-hint">الضغط على أي آية في «صفحات وردك» يفتح اختيار علامة حمراء أو صفراء عند الآية.</p>
+                    <p className="wr-hint">الضغط على أي آية في «صفحات الورد» يفتح اختيار علامة حمراء أو صفراء عند الآية.</p>
                 ) : (
                     <div className="wr-marks">
                         {(['red', 'yellow'] as const).map((c) =>
@@ -1068,7 +1068,7 @@ export function Quran() {
                 )}
             </Group>
 
-            <Group label="نص الورد" heading="صفحات وردك">
+            <Group label="نص الورد" heading="صفحات الورد">
                 {browse !== null && (
                     <div className="wr-browse-bar" role="status">
                         <span className="wr-browse-text">

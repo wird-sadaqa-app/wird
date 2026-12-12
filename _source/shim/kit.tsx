@@ -75,5 +75,5 @@ export function useLocalState<T>(key: string, init: T): [T, (v: T) => void, { re
         setV(n);
         try { window.localStorage.setItem('wird:' + key, JSON.stringify(n)); } catch { storageOk = false; }
     }, [key]);
-    return [v, set, { ready: true, message: storageOk ? '' : 'تنبيه: هذا المتصفح لا يحفظ التقدم عند الإغلاق. افتحي الملف من متصفح كروم.' }];
+    return [v, set, { ready: true, message: storageOk ? '' : 'تنبيه: هذا المتصفح لا يحفظ التقدّم عند الإغلاق. يُفضّل فتح الملف في متصفح كروم.' }];
 }

@@ -138,7 +138,7 @@ export function Hadith() {
                     setErr(navigator.onLine ? 'تعذّر تشغيل التسجيل دلوقتي. محاولة تانية بعد شوية.' : offlineMsg);
                 }}
             />
-            <Group label="الأربعون النووية" heading="حديث تحفظه">
+            <Group label="الأربعون النووية" heading="حديث للحفظ">
                 <div className="wr-progress-row">
                     <span className="wr-progress-text">
                         المحفوظ {ar(knownCount)} من {ar(HADITHS.length)}

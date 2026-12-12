@@ -61,7 +61,7 @@ export function Tasbih() {
 
     return (
         <div className="wr-section">
-            <Group label="ورد التسبيح" heading="مسبحتك">
+            <Group label="ورد التسبيح" heading="المسبحة">
                 <div className="wr-tasbih">
                     <div className="wr-tasbih-phrase">{label}</div>
 
@@ -135,7 +135,7 @@ export function Tasbih() {
                     <div className="wr-stats">
                         <div>
                             <span className="wr-stat-num">{ar(state.total)}</span>
-                            <span className="wr-stat-label">مجموع تسبيحاتك</span>
+                            <span className="wr-stat-label">مجموع التسبيحات</span>
                         </div>
                         <div>
                             <span className="wr-stat-num">{ar(state.rounds)}</span>

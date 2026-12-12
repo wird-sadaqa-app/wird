@@ -40,7 +40,7 @@ export function Adhkar() {
 
     return (
         <div className="wr-section">
-            <Group label="الأذكار" heading="أذكارك">
+            <Group label="الأذكار" heading="الأذكار اليومية">
                 <div className="wr-seg wr-seg-wide" role="group" aria-label="اختيار الأذكار">
                     {ADHKAR.map((c) => (
                         <button
