@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Caption, Group, useLocalState } from '@instinct/files';
 import { PAGES, SURAHS } from '../data/quran';
-import { HIZB, JUZ, JUZ_WORD, RUB } from '../data/pageMeta';
+import { HIZB, JUZ, JUZ_START_AYAHS, JUZ_WORD, RUB } from '../data/pageMeta';
 import { ar, dayKey, shiftDay } from '../lib/format';
 import hero from '../photos/hero.jpg';
 import { RECITERS, ayahUrl, buildSteps, type Step } from '../lib/audio';
@@ -16,6 +16,8 @@ const pageOf = (s: number, a: number): number => {
 };
 
 const TOTAL_PAGES = 604;
+const JUZ_START_PAGES = JUZ_START_AYAHS.map(([s, a]) => pageOf(s, a));
+const compareAyahs = ([s, a]: Pos, [nextS, nextA]: Pos) => s - nextS || a - nextA;
 // رقم النسخة اللي شغالة فعلاً على الجهاز، من ميتا في index.html. عشان تتأكد من اللي شغال.
 const APP_VERSION =
     (typeof document !== 'undefined' && document.querySelector('meta[name="app-version"]')?.getAttribute('content')) || '';
@@ -55,6 +57,7 @@ function Mushaf({
     to,
     marks,
     playing,
+    juzStart,
     onPick,
     onTurn,
     viewRef,
@@ -64,6 +67,7 @@ function Mushaf({
     to: number;
     marks: Marks;
     playing: Pos | null;
+    juzStart: Pos | null;
     onPick: (s: number, a: number) => void;
     onTurn: (dir: number) => void;
     viewRef: React.MutableRefObject<HTMLDivElement | null>;
@@ -182,7 +186,7 @@ function Mushaf({
             {pages.map((p) => (
                 <div className={'wr-page' + (THIN_FRAME ? ' is-thin-frame' : '')} key={p}>
                     <div className="wr-mp-head">
-                        <span className="wr-mp-juz">الجزء {JUZ_WORD[JUZ[p - 1]]}</span>
+                        <span className="wr-mp-juz">الجزء {JUZ_WORD[JUZ[p - 1]]}{JUZ_START_PAGES[JUZ[p - 1]] === p ? ` / ${JUZ_WORD[JUZ[p - 1] + 1]}` : ''}</span>
                         <span className="wr-mp-sname">{SURAHS[PAGES[p - 1][0][0] - 1]}</span>
                     </div>
                     <div className="wr-mushaf-text">
@@ -192,7 +196,8 @@ function Mushaf({
                                 'wr-ayah is-tap' +
                                 (is(marks.red, s, a) ? ' mk-red' : '') +
                                 (is(marks.yellow, s, a) ? ' mk-yellow' : '') +
-                                (is(playing, s, a) ? ' is-playing' : '');
+                                (is(playing, s, a) ? ' is-playing' : '') +
+                                (is(juzStart, s, a) ? ' is-juz-start' : '');
                             return (
                                 <React.Fragment key={`${s}-${a}`}>
                                     {a === 1 && <SurahHead s={s} />}
@@ -238,6 +243,9 @@ export function Quran() {
     // التصفّح من الفهرس مايلمسش موضع الورد: browse حالة منفصلة، وwird.pos يفضل زي ما هو.
     const [browse, setBrowse] = useState<number | null>(null);
     const [indexOpen, setIndexOpen] = useState(false);
+    const [juzIndexOpen, setJuzIndexOpen] = useState(false);
+    const [jumpedJuz, setJumpedJuz] = useState<number | null>(null);
+    const juzStart = jumpedJuz !== null && JUZ_START_PAGES[jumpedJuz] === browse ? JUZ_START_AYAHS[jumpedJuz] : null;
     // شريط الاستماع يكون رفيع وقت القراءة بس، ويتوسّع أول ما تشتغل التلاوة أو تختار آية.
     const [playerOpen, setPlayerOpen] = useState(false);
     const sectionRef = useRef<HTMLDivElement | null>(null);
@@ -310,6 +318,7 @@ export function Quran() {
     // على ساعة صوت واحدة، فتبقى التلاوة مكمّلة من غير وقفة بين آية وآية.
     type GSeg = { idx: number; start: number; dur: number; src: AudioBufferSourceNode };
     const gRef = useRef<{ ctx: AudioContext; gain: GainNode; buf: Map<string, Promise<AudioBuffer>>; plan: GSeg[]; timer: number | null; end: number; planned: number } | null>(null);
+    const gGeneration = useRef(0);
     const gChainRef = useRef<() => void>(() => undefined);
     const gTickRef = useRef<() => void>(() => undefined);
     // لو ملف السورة المتصل فشل مرة، منحاولش تاني في نفس الجلسة ونكمّل بملف الآية.
@@ -446,6 +455,7 @@ export function Quran() {
     }, []);
 
     const gStop = useCallback(() => {
+        gGeneration.current += 1;
         const g = gRef.current;
         if (!g) return;
         for (const seg of g.plan) {
@@ -472,11 +482,12 @@ export function Quran() {
         const st = stepsRef.current[i];
         if (!st || i <= g.planned) return;
         g.planned = i;
+        const generation = gGeneration.current;
         const at = last ? last.start + last.dur : g.ctx.currentTime + 0.06;
         gBuf(g, ayahUrl(reciterRef.current, st.s, st.a))
             .then((buf) => {
                 const gg = gRef.current;
-                if (!gg || gg.plan.length >= 4) return;
+                if (!gg || generation !== gGeneration.current || gg.plan.length >= 4) return;
                 const src = gg.ctx.createBufferSource();
                 src.buffer = buf;
                 src.connect(gg.gain);
@@ -486,6 +497,7 @@ export function Quran() {
                 gChainRef.current();
             })
             .catch(() => {
+                if (generation !== gGeneration.current) return;
                 if (gRef.current) gRef.current.end = 0;
                 setStatus('error');
                 setErr('تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.');
@@ -540,10 +552,11 @@ export function Quran() {
             }
             setStatus('loading');
             gStop();
+            const generation = gGeneration.current;
             try {
                 if (g.ctx.state === 'suspended') await g.ctx.resume();
                 const buf = await gBuf(g, ayahUrl(reciterRef.current, st.s, st.a));
-                if (idxRef.current !== i) return;
+                if (idxRef.current !== i || generation !== gGeneration.current) return;
                 const at = g.ctx.currentTime + 0.06;
                 const src = g.ctx.createBufferSource();
                 src.buffer = buf;
@@ -556,6 +569,7 @@ export function Quran() {
                 if (g.timer === null) g.timer = window.setInterval(() => gTickRef.current(), 150);
                 gChainRef.current();
             } catch {
+                if (generation !== gGeneration.current) return;
                 setStatus('error');
                 setErr('تعذّر تشغيل الصوت الآن. اختيار قارئ آخر أو محاولة تانية.');
             }
@@ -656,6 +670,7 @@ export function Quran() {
             if (au.src !== data.url) au.src = data.url;
             const at = (st.bism ? 0 : verse.from) / 1000;
             const go = () => {
+                if (token !== contTokenRef.current) return;
                 try {
                     au.currentTime = at;
                 } catch {
@@ -723,20 +738,17 @@ export function Quran() {
     // قائمة التشغيل بتمتد من الآية اللي تبدأ منها لآخر آية في الجزء الحالي: التلاوة
     // تكمّل من صفحة للي بعدها لوحدها، وتقف عند حد الجزء مش عند حد الصفحة.
     function playFrom(pos: Pos | null) {
-        const start: Pos = pos ?? [PAGES[from - 1][0][0], PAGES[from - 1][0][1]];
+        const start: Pos = pos ?? juzStart ?? [PAGES[from - 1][0][0], PAGES[from - 1][0][1]];
         const startPage = pageOf(start[0], start[1]);
-        const juz = JUZ[startPage - 1];
-        let endPage = startPage;
-        while (endPage < TOTAL_PAGES && JUZ[endPage] === juz) endPage += 1;
-        const list: [number, number][] = [];
-        let started = false;
+        // حد الجزء بالآية، لأنه ممكن يبدأ أو ينتهي في منتصف صفحة.
+        const nextJuz = JUZ_START_AYAHS.findIndex((first) => compareAyahs(first, start) > 0);
+        const endPage = nextJuz < 0 ? TOTAL_PAGES : JUZ_START_PAGES[nextJuz];
+        const endAyah = nextJuz < 0 ? null : JUZ_START_AYAHS[nextJuz];
+        const list: Pos[] = [];
         for (let p = startPage; p <= endPage; p += 1) {
-            for (const y of PAGES[p - 1]) {
-                if (!started) {
-                    if (y[0] === start[0] && y[1] === start[1]) started = true;
-                    else continue;
-                }
-                list.push([y[0], y[1]]);
+            for (const [s, a] of PAGES[p - 1]) {
+                const ayah: Pos = [s, a];
+                if (compareAyahs(ayah, start) >= 0 && (!endAyah || compareAyahs(ayah, endAyah) < 0)) list.push(ayah);
             }
         }
         stepsRef.current = buildSteps(list.length ? list : [start]);
@@ -782,6 +794,7 @@ export function Quran() {
         setMarks({ ...marks, [color]: null });
     }
     function goToMark(m: Pos) {
+        setJumpedJuz(null);
         if (!saved.ready) return;
         setBrowse(null);
         setWird({ ...wird, pos: pageOf(m[0], m[1]) });
@@ -813,6 +826,7 @@ export function Quran() {
     }
 
     function step(delta: number) {
+        setJumpedJuz(null);
         if (!saved.ready) return;
         let pos = from + delta;
         if (pos < 1) pos = TOTAL_PAGES;
@@ -825,6 +839,7 @@ export function Quran() {
     // page on screen into the next surah and the next juz without stopping anywhere, and
     // it comes round to the first page after the last one.
     function turn(dir: number) {
+        setJumpedJuz(null);
         if (!saved.ready) return;
         let pos = from + dir * pageSize;
         while (pos > TOTAL_PAGES) pos -= TOTAL_PAGES;
@@ -835,12 +850,23 @@ export function Quran() {
     }
 
     function openSurah(surah: number) {
+        setJumpedJuz(null);
         setBrowse(pageOf(surah, 1));
         setIndexOpen(false);
         window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     }
 
+    function openJuz(index: number) {
+        stop();
+        setPicked(null);
+        setJumpedJuz(index);
+        setBrowse(JUZ_START_PAGES[index]);
+        setJuzIndexOpen(false);
+        window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
+    }
+
     function backToWird() {
+        setJumpedJuz(null);
         setBrowse(null);
         window.setTimeout(() => viewRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 120);
     }
@@ -950,7 +976,10 @@ export function Quran() {
                         type="button"
                         className="wr-btn wr-btn-ghost"
                         aria-expanded={indexOpen}
-                        onClick={() => setIndexOpen((v) => !v)}
+                        onClick={() => {
+                            setJuzIndexOpen(false);
+                            setIndexOpen((v) => !v);
+                        }}
                     >
                         {indexOpen ? 'إغلاق الفهرس' : '📖 فهرس السور'}
                     </button>
@@ -975,6 +1004,41 @@ export function Quran() {
                                 </li>
                             );
                         })}
+                    </ul>
+                )}
+            </Group>
+
+            <Group label="الأجزاء الثلاثون" heading="فهرس الأجزاء">
+                <div className="wr-actions">
+                    <button
+                        type="button"
+                        className="wr-btn wr-btn-ghost"
+                        aria-expanded={juzIndexOpen}
+                        onClick={() => {
+                            setIndexOpen(false);
+                            setJuzIndexOpen((v) => !v);
+                        }}
+                    >
+                        {juzIndexOpen ? 'إغلاق فهرس الأجزاء' : 'عرض فهرس الأجزاء'}
+                    </button>
+                </div>
+                <p className="wr-hint">اختاري أي جزء عشان تفتحي أول صفحة فيه، من غير ما يتغيّر مكان وردك.</p>
+                {juzIndexOpen && (
+                    <ul className="wr-surah-index" role="list" aria-label="فهرس الأجزاء">
+                        {JUZ_START_PAGES.map((page, i) => (
+                            <li key={page}>
+                                <button
+                                    type="button"
+                                    className={`wr-surah-item${browse === page ? ' is-on' : ''}`}
+                                    aria-current={browse === page ? 'true' : undefined}
+                                    onClick={() => openJuz(i)}
+                                >
+                                    <span className="wr-surah-idx" aria-hidden="true">{ar(i + 1)}</span>
+                                    <span className="wr-surah-title">الجزء {JUZ_WORD[i + 1]}</span>
+                                    <span className="wr-surah-page">صفحة {ar(page)}</span>
+                                </button>
+                            </li>
+                        ))}
                     </ul>
                 )}
             </Group>
@@ -1008,7 +1072,7 @@ export function Quran() {
                 {browse !== null && (
                     <div className="wr-browse-bar" role="status">
                         <span className="wr-browse-text">
-                            تصفّح من الفهرس: {rangeLabel}. الورد اليومي والموضع زي ما هما.
+                            تصفّح من الفهرس: {juzStart && jumpedJuz !== null ? `الجزء ${JUZ_WORD[jumpedJuz + 1]}` : rangeLabel}. الورد اليومي والموضع زي ما هما.
                         </span>
                         <button type="button" className="wr-btn wr-btn-ghost wr-sm" onClick={backToWird}>
                             رجوع لوردي
@@ -1020,6 +1084,7 @@ export function Quran() {
                     to={to}
                     marks={marks}
                     playing={playing}
+                    juzStart={juzStart}
                     onPick={(a, b) => setPicked([a, b])}
                     onTurn={turn}
                     viewRef={viewRef}
