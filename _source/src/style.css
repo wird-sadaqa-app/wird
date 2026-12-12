@@ -1077,12 +1077,18 @@ body {
 
 /* ---------- audio, marks, notes ---------- */
 .wr-ayah.is-tap { cursor: pointer; border-radius: 6px; -webkit-tap-highlight-color: transparent; }
-.wr-ayah.mk-red { background: rgba(214, 61, 61, 0.22); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.wr-ayah.mk-yellow { background: rgba(244, 200, 40, 0.38); box-decoration-break: clone; -webkit-box-decoration-break: clone; }
-.wr-ayah.mk-red.mk-yellow { background: linear-gradient(rgba(214, 61, 61, 0.22), rgba(214, 61, 61, 0.22)), rgba(244, 200, 40, 0.5); box-shadow: inset 0 -4px 0 rgba(244, 200, 40, 0.9); }
-/* تلوين الحروف بدل خلفية الآية: ما تغطيش تشكيل السطور المجاورة. */
-.wr-ayah.is-juz-start:not(.mk-red):not(.mk-yellow) { color: #176341; }
-.wr-ayah.is-playing { outline: 2px solid var(--wr-green); outline-offset: 2px; }
+/* علامات الآيات بتلوّن الحروف أو رقم الآية فقط. بلاش خلفيات أو إطارات
+   على الآية نفسها: التشكيل ممكن يمتد خارج حدود السطر. */
+.wr-ayah.is-juz-start { color: #176341; }
+.wr-ayah.mk-yellow { color: #805700; }
+.wr-ayah.mk-red { color: #a12832; }
+.wr-ayah.mk-red.mk-yellow + .wr-ayah-num > i { color: #805700; }
+.wr-ayah.is-playing { color: #1b5d81; }
+.wr-ayah.is-playing + .wr-ayah-num > i { color: #1b5d81; }
+.wr-ayah.is-playing.mk-yellow + .wr-ayah-num > i { color: #805700; }
+.wr-ayah.is-playing.mk-red:not(.mk-yellow) + .wr-ayah-num > i { color: #a12832; }
+.wr-ayah:focus-visible { outline: none; color: #5e366e; }
+.wr-ayah:focus-visible + .wr-ayah-num > i { color: #5e366e; }
 .wr-dot { display: inline-block; width: 14px; height: 14px; border-radius: 50%; vertical-align: middle; flex: none; }
 .wr-dot-red { background: #d63d3d; }
 .wr-dot-yellow { background: #f4c828; border: 1px solid #c9a30f; }
