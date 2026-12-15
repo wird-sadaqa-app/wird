@@ -20,6 +20,19 @@ export function ayahUrl(reciter: string, s: number, a: number): string {
 
 export type Step = { s: number; a: number; bism: boolean };
 
+/**
+ * السورة اللي الخطوة دي بتخصها. خطوة البسملة متسجّلة ١:١ عشان ملف صوتها في مسار
+ * الآية الواحدة، لكنها في الحقيقة بسملة السورة اللي بعدها — ودي اللي لازم تتقرأ
+ * في التلاوة المتصلة، مش الفاتحة.
+ */
+export function stepSurah(steps: Step[], i: number): number {
+    const st = steps[i];
+    if (!st) return 0;
+    if (!st.bism) return st.s;
+    const nx = steps.slice(i + 1).find((x) => !x.bism);
+    return nx ? nx.s : st.s;
+}
+
 /** خطوات التشغيل لقائمة آيات، مع البسملة قبل أول آية في كل سورة (عدا الفاتحة والتوبة). */
 export function buildSteps(ayahs: [number, number][]): Step[] {
     const out: Step[] = [];
