@@ -4,7 +4,7 @@ import { PAGES, SURAHS } from '../data/quran';
 import { HIZB, JUZ, JUZ_START_AYAHS, JUZ_WORD, RUB } from '../data/pageMeta';
 import { ar, dayKey, shiftDay } from '../lib/format';
 import hero from '../photos/hero.jpg';
-import { RECITERS, ayahUrl, buildSteps, type Step } from '../lib/audio';
+import { RECITERS, ayahUrl, buildSteps, stepSurah, type Step } from '../lib/audio';
 import { continuousReciterId, loadSurahAudio, verseAt, type SurahAudio, type VerseTiming } from '../lib/continuous';
 
 type Pos = [number, number];
@@ -613,8 +613,9 @@ export function Quran() {
                 stop();
                 return;
             }
-            // خلصت السورة والقائمة لسه فيها السورة اللي بعدها.
-            const nextIdx = stepsRef.current.findIndex((x, k) => k > idxRef.current && x.s !== c.surah);
+            // خلصت السورة والقائمة لسه فيها السورة اللي بعدها. البسملة بتخص
+            // السورة اللي بعدها، مش الفاتحة، فبنقارن بالسورة اللي الخطوة بتخصها.
+            const nextIdx = stepsRef.current.findIndex((x, k) => k > idxRef.current && stepSurah(stepsRef.current, k) !== c.surah);
             if (nextIdx < 0) {
                 stop();
                 return;
@@ -634,6 +635,13 @@ export function Quran() {
             const rid = continuousReciterId(reciterRef.current);
             if (!rid) {
                 playAyah(i);
+                return;
+            }
+            // البسملة: ملفها المستقل ١:١ زي مسار الآية الواحدة، وبعدها نكمّل
+            // السورة نفسها متصلة من أول آية. من غير كده كنا بنحمّل سورة ١ (الفاتحة).
+            if (st.bism) {
+                playAyah(i);
+                setPath('cont');
                 return;
             }
             const token = (contTokenRef.current += 1);
